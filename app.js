@@ -1524,6 +1524,12 @@ async function saveAppointment(){
 
     }
 
+    if(clientId && client.name.trim()!==typedName){alert("Seleziona di nuovo il cliente dalla lista.");return;}
+    const value=Number($("jobValue").value),advance=Number($("jobAdvance").value);
+    if(!$("jobValue").checkValidity()||!$("jobAdvance").checkValidity()||advance>value){
+        alert("Controlla importo e acconto ricevuto. L’acconto non può superare il totale.");return;
+    }
+    if(advance&&!confirm("Registrare anche "+money(advance)+" come acconto già incassato oggi?"))return;
 const payload = {
 
     client_id: client.id,
@@ -1542,8 +1548,7 @@ const payload = {
     status:
         "programmato",
 
-    amount:
-        0,
+    amount:value,
 
     notes:
         $("appointmentNotes")?.value?.trim() || null
@@ -1577,6 +1582,14 @@ const payload = {
 
 
     appointments.push(data);
+    if(advance>0){
+        try{
+            const r=await supabaseClient.from("expenses").insert({client_id:client.id,appointment_id:data.id,
+                type:"income",category:"Acconto",description:"Acconto · "+client.name,amount:advance,date:today()}).select().single();
+            if(r.error)throw r.error;
+            expenses.unshift(r.data);
+        }catch(e){alert("Appuntamento salvato. Verifica l’acconto in Movimenti prima di registrarlo manualmente.");}
+    }
 
 
     // Se l'appuntamento nasce da "Lavori da eseguire",
@@ -1720,6 +1733,8 @@ function appointmentCard(
     appointment,
     programmed
 ){
+    const finances=programmed?null:getJobFinancials(appointment);
+    const margin=programmed?0:finances.total-finances.expenses;
 
     const client =
         findClient(
@@ -1759,9 +1774,9 @@ function appointmentCard(
             <div style="margin-top:9px">
                 <div class="between" style="align-items:center">
                     <div>
-                        <div class="sub">Guadagno netto</div>
-                        <div style="font-size:19px;font-weight:850;color:${Number(appointment.net || 0) < 0 ? "#d9364f" : "#16834b"}">
-                            ${money(appointment.net || 0)}
+                        <div class="sub">Margine sulle spese registrate</div>
+                        <div style="font-size:19px;font-weight:850;color:${margin < 0 ? "#d9364f" : "#16834b"}">
+                            ${money(margin)}
                         </div>
                     </div>
                     <span style="font-size:24px;color:#aaa">›</span>
@@ -1832,7 +1847,7 @@ function openCompletedAppointmentDetail(id){
         <h3 style="margin-top:18px">💰 Riepilogo economico</h3>
         <div class="rate-summary">
             <div>
-                <span>Guadagno</span>
+                <span>Importo lavoro</span>
                 <b class="green">${money(gross)}</b>
             </div>
             <div>
@@ -1840,7 +1855,7 @@ function openCompletedAppointmentDetail(id){
                 <b class="red">${money(expensesTotal)}</b>
             </div>
             <div style="border-top:1px solid #ddd;margin-top:5px;padding-top:9px">
-                <span><b>Netto</b></span>
+                <span><b>Margine</b></span>
                 <b style="font-size:19px;color:${net < 0 ? "#d9364f" : "#16834b"}">${money(net)}</b>
             </div>
         </div>
@@ -2112,6 +2127,9 @@ async function deleteProgrammedAppointment(id){
    COMPLETAMENTO APPUNTAMENTO
 ===================================================== */
 
+function priorIncome(id){
+    return Math.round(expenses.filter(x=>x.type==="income"&&String(x.appointment_id)===String(id)).reduce((n,x)=>n+Number(x.amount),0)*100)/100;
+}
 function completeAppointment(id){
 
     const appointment =
@@ -2181,11 +2199,11 @@ function completeAppointment(id){
 
        <div class="item" style="margin:14px 0;border:1px solid #36506a;border-radius:14px;padding:14px"><label for="completionPhotos" style="display:block;font-weight:750;margin-bottom:8px">📷 Fotografie del lavoro (facoltative)</label><input id="completionPhotos" type="file" accept="image/*" multiple style="width:100%"><div class="sub" style="margin-top:8px">Alla conferma verrà creato automaticamente un album dedicato a questo lavoro, anche senza foto. Potrai aggiungerne altre in seguito.</div></div>
        <label>
-    Importo totale del lavoro
+    ${priorIncome(id)?"Saldo da regolare dopo "+money(priorIncome(id))+" già incassati":"Importo totale del lavoro"}
 </label>
 
 <input
-    id="completionAmount"
+    id="completionAmount" data-prior="${priorIncome(id)}" value="${appointment.amount?getJobFinancials(appointment).residual:""}"
     type="number"
     min="0"
     step="0.01"
@@ -2214,7 +2232,7 @@ function completeAppointment(id){
 <div class="rate-summary" style="margin-top:12px;">
 
     <div>
-        <span>Guadagno</span>
+        <span>Importo lavoro</span>
         <b id="completionGain">€0,00</b>
     </div>
 
@@ -2224,7 +2242,7 @@ function completeAppointment(id){
     </div>
 
     <div>
-        <span>Netto</span>
+        <span>Margine</span>
         <b id="completionNet">€0,00</b>
     </div>
 
@@ -2437,7 +2455,7 @@ function completeAppointment(id){
 
 
     updateInstallmentSummary(false);
-
+    updateCompletionNet();
 }
 
 
@@ -2989,7 +3007,7 @@ function updateCompletionNet(){
     const net =
         Math.round(
             (
-                safeAmount -
+                safeAmount + Number($("completionAmount")?.dataset.prior||0) -
                 safeExpense
             ) * 100
         ) / 100;
@@ -2999,7 +3017,7 @@ function updateCompletionNet(){
 
         $("completionGain")
         .textContent =
-            money(safeAmount);
+            money(safeAmount + Number($("completionAmount")?.dataset.prior||0));
 
     }
 
@@ -3114,6 +3132,8 @@ async function confirmCompletion(id){
     }
 
 
+    const prior=priorIncome(id);
+    if(prior!==Number($("completionAmount").dataset.prior||0)){alert("Incassi cambiati. Riapri il lavoro.");return;}
     const amount =
         Math.round(
             Number(
@@ -3204,7 +3224,7 @@ async function confirmCompletion(id){
     const net =
         Math.round(
             (
-                amount -
+                amount + prior -
                 expense
             )*100
         )/100;
@@ -3666,7 +3686,7 @@ if(newExpenseToInsert > 0){
 
             status:"completato",
 
-            amount:amount,
+            amount:Math.round((amount+prior)*100)/100,
 
             expense:expense,
 
@@ -3932,6 +3952,7 @@ async function deleteCompletedAppointment(id){
 ===================================================== */
 
 function resetAppointmentForm(){
+    $("jobValue").value=$("jobAdvance").value="";
 
     [
         "appointmentClient",
@@ -6122,7 +6143,7 @@ function openIgeaAI(){
             <button class="secondary" onclick="clearIgeaAIHistory()">Nuova chat</button>
         </div>
 
-        <div id="aiChatHistory" class="ai-v28-history"></div>
+        <div class="proBar"><button class="secondary" data-dictate="aiPrompt">Detta</button><button class="secondary" data-plan>Prepara intervento</button></div><p class="sub">Es. Domani alle 9 da Mario Rossi, preventivo 1200 euro, acconto ricevuto 300 euro.</p><div id="aiChatHistory" class="ai-v28-history"></div>
 
         <div id="aiResult" style="margin-top:6px"></div>
 

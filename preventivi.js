@@ -659,6 +659,11 @@ function updateQuoteTotals(){
         }
     );
 
+    if(q("offerSummary")){
+        const t=terms(),r=calculate(total,t);
+        q("offerSummary").innerHTML=summary(r,t).map(([k,v])=>`<div class="between"><span>${k}</span><b>${money(v)}</b></div>`).join("");
+        total=r.total;
+    }
     if(q("quoteTotal")){
         q("quoteTotal").textContent=
             money(total);
@@ -1271,7 +1276,8 @@ window.emitQuote=async function(){
     }
 
     const cleanItems=
-        quoteItems.map(item=>({
+        quoteItems.map((item,index)=>({
+            ...(index===0?{offer:terms()}:{}),
             unit:item.unit||"",
 
             article_id:
@@ -1363,10 +1369,7 @@ window.emitQuote=async function(){
                     .value
                     .trim(),
 
-            notes:
-                q("quoteNotes")
-                    .value
-                    .trim(),
+            notes:offerNotes(),
 
             validity_days:
                 Number(
@@ -1490,6 +1493,7 @@ window.editQuote=function(id){
     q("quoteNotes").value=
         (quote.notes||"").replace(/^Il presente preventivo ha validità di 30 giorni dalla data di emissione\. (?=I prezzi indicati sono da intendersi IVA esclusa, salvo diversa indicazione\.)/,"");
 
+    loadTerms(quote.items?.[0]?.offer);
     quoteItems=
         (quote.items||[])
         .map(item=>({
@@ -2057,6 +2061,7 @@ function(id){
     const titleInput=
         q("appointmentTitle");
 
+    if(q("jobValue")){q("jobValue").value=quote.total;q("jobAdvance").value="";q("appointmentsComposer").open=true;}
     if(clientInput){
         clientInput.value=
             client.name;
@@ -2123,6 +2128,7 @@ function(id){
 
 function renderQuotes(){
 
+    window.dispatchEvent(new Event("igea:quotes"));
     const box=
         q("quotesList");
 
@@ -2370,7 +2376,11 @@ async function createQuotePDF(quote,client,options={}){
         y+=1;rule(y);
     }
     const notes=quote.notes?wrap(quote.notes,178,8.5):[];
-    room(48+(notes.length?10+Math.min(8,notes.length)*4.3:0));
+    const t=quote.items?.[0]?.offer;
+    const rows=t?summary(calculate(quote.items.reduce((n,x)=>n+Number(x.total),0),t),t):[];
+    room(50+rows.length*5+(t?.phone?13:0)+(notes.length?10+Math.min(8,notes.length)*4.3:0));
+    if(rows.length)y+=5;
+    for(const [name,n] of rows){txt(name,111,y,8.5,false,muted);txt(euro(n),191,y,9,true,ink,"right",36);y+=5;}
     y+=4;fill(15,y,180,16,blue);
     txt("TOTALE PREVENTIVO",20,y+10,9,true,white);
     txt(euro(quote.total),190,y+10.7,16,true,white,"right",95);
@@ -2380,7 +2390,16 @@ async function createQuotePDF(quote,client,options={}){
         for(const s of notes){room(5);txt(s,15,y,8.5,false,ink);y+=4.3;}
         y+=4;
     }
-    room(21);
+    room(t?.phone?34:21);
+    if(t?.phone){
+        const preview=number==="ANTEPRIMA";
+        txt(preview?"Accettazione via WhatsApp disponibile sul PDF emesso":"Accetta il preventivo via WhatsApp  >",15,y+4,10,true,blue);
+        if(!preview){
+            const reply="Confermo di accettare il preventivo "+number+" del "+formatDate(quote.quote_date)+" per "+euro(quote.total)+", incluse le condizioni indicate nel PDF.";
+            doc.link(15,y-2,85,9,{url:"https://wa.me/"+t.phone+"?text="+encodeURIComponent(reply)});
+        }
+        y+=13;
+    }
     doc.setDrawColor(150,170,192);doc.line(15,y+13,77,y+13);doc.line(108,y+13,195,y+13);
     txt("Luogo e data",15,y+18,8,false,muted);
     txt("Firma del cliente per accettazione",108,y+18,8,false,muted);
@@ -2397,6 +2416,7 @@ async function createQuotePDF(quote,client,options={}){
 }
 
 function validateQuote(){
+    validateTerms();
     if(!findClient(q("quoteClient").value))throw new Error("Seleziona il cliente.");
     if(!q("quoteDate").value||!q("quoteValidity").value||!q("quoteValidity").checkValidity())
         throw new Error("Controlla la data e la validità da 1 a 365 giorni.");
@@ -2411,7 +2431,64 @@ function dueLabel(){
     const d=q("quoteDate").value,n=q("quoteValidity");
     q("quoteDue").textContent=d&&n.value&&n.checkValidity()?"Valido fino al "+expiry(d,n.value):"Verifica data e validità";
 }
+
+const models={
+ "Impianto elettrico":[["Punti luce e prese","pz"],["Linee e canalizzazioni","m"],["Quadro e protezioni","a corpo"],["Installazione e verifiche","h"]],
+ "Allarme":[["Centrale e tastiera","kit"],["Sensori e contatti","pz"],["Sirena","pz"],["Configurazione e collaudo","h"]],
+ "Videosorveglianza":[["Telecamera IP","pz"],["Registratore e disco","kit"],["Cavo di rete","m"],["Installazione e configurazione","h"]],
+ "Automazione cancello":[["Motore e centrale","kit"],["Fotocellule e accessori","kit"],["Cablaggio","m"],["Montaggio e prove","h"]]
+};
+function terms(){
+ return {kind:q("offerKind").value,discount:Number(q("offerOff").value),vat:q("offerVat").value,advance:Number(q("offerAdvance").value),phone:q("offerPhone").value.replace(/[\s()+.-]/g,"")};
+}
+function loadTerms(t={}){
+ q("offerKind").value=t.kind||"%";q("offerOff").value=t.discount||"";
+ q("offerVat").value=t.vat??"";q("offerAdvance").value=t.advance||"";
+ q("offerPhone").value=t.phone||"";
+}
+function calculate(base,t){
+ const cents=Math.round(base*100);
+ const discount=t.kind==="%"?Math.round(cents*Math.round(t.discount*100)/10000):Math.round(t.discount*100);
+ const tax=Math.round((cents-discount)*Number(t.vat)/100);
+ const total=(cents-discount+tax)/100;
+ return {discount:discount/100,base,net:(cents-discount)/100,tax:tax/100,total,balance:round2(total-t.advance)};
+}
+function summary(r,t){
+ return [["Subtotale",r.base],...(r.discount?[["Sconto"+(t.kind==="%"?" "+t.discount+"%":""),-r.discount]]:[]),
+ ...(t.vat!==""?[["Imponibile",r.net],["IVA "+t.vat+"%",r.tax]]:[]),
+ ...(t.advance?[["Acconto richiesto",t.advance],["Saldo previsto",r.balance]]:[])];
+}
+function setupOffers(){
+ q("quoteSubject").insertAdjacentHTML("beforebegin",'<select id="offerTemplate" aria-label="Modello di preventivo"><option value="">Modello di lavorazione…</option>'+Object.keys(models).map(k=>'<option>'+k+'</option>').join("")+'</select>');
+ q("offerTemplate").onchange=function(){
+   const k=this.value;this.value="";if(!k)return;
+   if((q("quoteSubject").value||quoteItems.some(x=>x.article||x.price!==""||x.text||x.description))&&!confirm("Sostituire oggetto e voci con il modello scelto?"))return;
+   quoteItems=[];q("quoteSubject").value=k;
+   models[k].forEach(([article,unit])=>addQuoteItem({article,unit}));
+ };
+ q("quoteTotal").parentElement.insertAdjacentHTML("beforebegin",`<div id="offerFields" class="proFields">
+ <label>Sconto<select id="offerKind"><option>%</option><option>€</option></select></label>
+ <label>Valore<input type="number" step=".01" min="0" placeholder="0" id="offerOff"></label>
+ <label>IVA<select id="offerVat"><option value="">Esclusa</option><option value="0">0%</option><option value="4">4%</option><option value="5">5%</option><option value="10">10%</option><option value="22">22%</option></select></label>
+ <label>Acconto richiesto (€)<input type="number" step=".01" min="0" placeholder="0" id="offerAdvance"></label>
+ <label class="wide">Il tuo WhatsApp per accettazione (facoltativo)<input id="offerPhone" type="tel" placeholder="+39 …"><small>Con prefisso internazionale. Il cliente conferma dal PDF inviandoti un messaggio. Aggiorna lo stato dopo la risposta.</small></label>
+ </div><div id="offerSummary"></div>`);
+ q("offerFields").oninput=updateQuoteTotals;
+}
+function validateTerms(){
+ const t=terms(),r=calculate(quoteItems.reduce((a,x)=>a+lineAmount(x),0),t);
+ if(!q("offerOff").checkValidity()||!q("offerAdvance").checkValidity()||t.kind==="%"&&t.discount>100||r.net<0||r.balance<0)throw Error("Verifica lo sconto e l’acconto. Non possono superare l’importo disponibile.");
+ if(q("offerPhone").value.trim()&&!/^[1-9]\d{7,14}$/.test(t.phone))throw Error("Inserisci il tuo numero con prefisso internazionale, ad esempio +39.");
+}
+function offerNotes(){
+ const notes=q("quoteNotes").value.trim();
+ return terms().vat!==""?notes.replace("I prezzi indicati sono da intendersi IVA esclusa, salvo diversa indicazione.","Prezzi unitari IVA esclusa. IVA riportata nel riepilogo."):notes.replace("Prezzi unitari IVA esclusa. IVA riportata nel riepilogo.","I prezzi indicati sono da intendersi IVA esclusa, salvo diversa indicazione.");
+}
+window.igeaFollowUps=()=>quotes.filter(x=>x.status==="inviato").map(x=>({id:x.id,title:x.quote_number+" · "+clientName(x.client_id),due:expiry(x.quote_date,x.validity_days),expired:getQuoteEffectiveStatus(x)==="scaduto"}));
+
+
 function installQuoteTools(){
+    setupOffers();
     window.resetQuoteForm=resetQuoteForm;
     window.renderQuotes=renderQuotes;
     q("quoteDate").oninput=q("quoteValidity").oninput=dueLabel;
@@ -2453,6 +2530,7 @@ function installQuoteTools(){
 }
 
 function resetQuoteForm(){
+    loadTerms();
     q("quoteHeading").textContent="Nuovo preventivo";
     q("cancelQuoteEditButton").textContent="Annulla modifica";
 
@@ -2545,7 +2623,8 @@ function revokeAIQuotePreviewUrl(){
 
 function buildAIQuotePreviewData(client){
 
-    const cleanItems = quoteItems.map(item=>({
+    const cleanItems = quoteItems.map((item,index)=>({
+            ...(index===0?{offer:terms()}:{}),
             unit:item.unit||"",
 
         article_id:
@@ -2607,8 +2686,7 @@ function buildAIQuotePreviewData(client){
 
         subject:q("quoteSubject")?.value?.trim()||"",
 
-        notes:
-            q("quoteNotes")?.value?.trim() || "",
+        notes:offerNotes(),
 
         validity_days:
             Number(
@@ -2618,14 +2696,7 @@ function buildAIQuotePreviewData(client){
         items:
             cleanItems,
 
-        total:
-            round2(
-                cleanItems.reduce(
-                    (sum,item)=>
-                        sum + Number(item.total || 0),
-                    0
-                )
-            ),
+        total:updateQuoteTotals(),
 
         status:"bozza"
 
@@ -3359,6 +3430,7 @@ async function(payload = {}){
            CARICA ARTICOLI
         ========================= */
 
+        loadTerms();
         quoteItems =
             preparedItems;
         dueLabel();

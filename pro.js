@@ -1,0 +1,301 @@
+(()=>{
+"use strict";
+const el=id=>document.getElementById(id),esc=escapeHTML,job=id=>appointments.find(a=>String(a.id)===String(id));
+const key=()=> "igea.pro.3."+(currentUser?.id||"local");
+function saved(){try{return JSON.parse(localStorage.getItem(key()))||{};}catch{return {};}}
+function put(id,v){
+ try{localStorage.setItem(key(),JSON.stringify({...saved(),[id]:v}));return true;}
+ catch{alert("Salvataggio locale non disponibile.");return false;}
+}
+const info=a=>saved()[a.id]||{};
+function stats(a,f,h){
+ const margin=f.total-f.expenses;
+ return `<div class="profit"><div>Margine previsto<b class="${margin<0?"loss":""}">${f.total?money(margin):"Da definire"}</b></div><div>Per ora<b>${h>0&&f.total?money(margin/h):"—"}</b></div><div>Cassa<b>${money(f.net)}</b></div></div>`;
+}
+window.igeaMargin=(a,f,mini=false)=>{
+ const data=info(a),id=esc(a.id);
+ if(mini)return `<div class="proLine">Margine previsto <b>${f.total?money(f.total-f.expenses):"—"}</b></div>`;
+ const groups=new Map();
+ for(const x of f.jobMovements.filter(x=>x.type!=="income")){
+  const label=x.category||"Altre spese";groups.set(label,(groups.get(label)||0)+Number(x.amount));
+ }
+ return `<section class="proPanel"><h3>Risultato del lavoro</h3>
+ ${Array.from(groups,([k,v])=>`<div class="proLine">${esc(k)}<b>${money(v)}</b></div>`).join("")}
+ <div id="marginStats">${stats(a,f,data.hours)}</div>
+ <small>Importo concordato meno spese registrate. Cassa = incassato meno spese. IVA non scorporata, prima di imposte e costi generali.</small>
+ <label>Ore lavorate<input id="proHours" type="number" step=".01" min="0" value="${esc(data.hours||"")}" data-hours="${id}"></label>
+ <div class="proFields"><label>Manutenzione<input type="date" id="serviceDue" value="${esc(data.service||"")}"></label><label>Fine garanzia<input type="date" id="warrantyDue" value="${esc(data.warranty||"")}"></label></div>
+ <small>Ore e scadenze sono salvate solo su questo dispositivo.</small>
+ <div class="proBar"><button class="secondary" data-hours-save="${id}">Salva dati</button><button class="secondary" data-cost="${id}">Aggiungi spesa</button></div>
+ <button class="secondary" data-ics="${id}">Esporta date in Calendario</button> <button class="primary" data-report="${id}">Rapportino e firma</button></section>`;
+};
+function reminders(){
+ const list=el("alertList");if(!list)return;
+ const items=[],db=saved();
+ for(const p of payments){
+   if(getPaymentStatus(p)==="pagato")continue;
+   const a=job(p.appointment_id);
+   items.push([p.due_date||"9999",getPaymentStatus(p)==="scaduto"?"Scaduto":"Da incassare",clientName(p.client_id||a?.client_id)+" · "+money(p.amount),a?'data-job-finance="'+esc(a.id)+'"':'data-bills']);
+ }
+ for(const a of appointments){
+  const m=db[a.id]||{},name=clientName(a.client_id);
+  for(const [k,label] of [["service","Manutenzione"],["warranty","Fine garanzia"]]){
+   if(m[k])items.push([m[k],label,name,'data-job-id="'+esc(a.id)+'"']);
+  }
+  const f=getJobFinancials(a);
+  if(a.status==="completato"&&f.residual>0&&!f.jobPayments.some(p=>getPaymentStatus(p)!=="pagato"))
+   items.push(["9999","Saldo senza rata",name+" · "+money(f.residual),'data-job-finance="'+esc(a.id)+'"']);
+ }
+ for(const v of window.igeaFollowUps?.()||[]){
+  items.push([v.due.split("/").reverse().join("-"),v.expired?"Preventivo scaduto":"In attesa di risposta",v.title,'data-follow="'+esc(v.id)+'"']);
+ }
+ el("alertCount").textContent=items.length;
+ list.innerHTML=items.sort((a,b)=>a[0].localeCompare(b[0])).map(([d,title,text,attr])=>`<button class="proReminder" ${attr}><small class="${d<=today()?"loss":""}">${esc(title)} ${d==="9999"?"":" · "+esc(formatDate(d))}</small>${esc(text)}</button>`).join("")||"<p>Nessuna scadenza registrata.</p>";
+}
+for(const name of ["igea:render","igea:quotes"])window.addEventListener(name,reminders);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)reminders()});
+reminders();
+function linkCost(a){
+ el("expenseClient").value=a?.client_id||"";refreshExpenseJobs();el("expenseAppointment").value=a?.id||"";
+}
+function cost(a){
+ closeModal();showPage("expenses");el("expensesComposer").open=true;selectMovementType("expense");linkCost(a);
+ el("expenseDescription").focus();
+}
+
+function exportDates(a){
+ if(!saveDetails(a))return;
+ const m=info(a),events=[],stamp=new Date().toISOString().replace(/[-:]|\.\d{3}/g,"");
+ for(const [k,title] of [["service","Manutenzione"],["warranty","Fine garanzia"]]){
+  if(!m[k])continue;
+  const name=(title+" - "+clientName(a.client_id)).replace(/[\r\n,;\\]/g," ");
+  events.push("BEGIN:VEVENT","UID:igea-"+a.id+"-"+k+"@app.igeaimpianti.com","DTSTAMP:"+stamp,"DTSTART;VALUE=DATE:"+m[k].replaceAll("-",""),"SUMMARY:"+name,"BEGIN:VALARM","TRIGGER:-P7D","ACTION:DISPLAY","DESCRIPTION:"+name,"END:VALARM","END:VEVENT");
+ }
+ if(!events.length){toast("Inserisci almeno una data.");return;}
+ const body=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//IGEA//Pro//IT",...events,"END:VCALENDAR",""].join("\r\n");
+ const link=document.createElement("a");link.download="Scadenze-IGEA.ics";link.href=URL.createObjectURL(new Blob([body],{type:"text/calendar;charset=utf-8"}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+function monthChart(){
+ const svg=el("cashflowChart")?.querySelector("svg");if(!svg||svg.querySelector("[data-month]"))return;
+ const now=new Date();
+ for(let i=0;i<6;i++){
+  const d=new Date(now.getFullYear(),now.getMonth()-5+i,1);
+  const title=d.toLocaleDateString("it-IT",{month:"long",year:"numeric"});
+  const month=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+  const area=document.createElementNS(svg.namespaceURI,"rect");
+  for(const [attr,v] of Object.entries({x:53+i*475/6,y:0,width:475/6,height:190,fill:"transparent",tabindex:0,role:"button","aria-label":title,"data-month":month}))area.setAttribute(attr,v);
+  area.onclick=()=>{
+   const entries=expenses.map(x=>[x.date,x.description,x.type==="income"?Number(x.amount):-Number(x.amount)])
+    .concat(payments.filter(x=>getPaymentStatus(x)==="pagato").map(p=>[p.payment_date||p.due_date,clientName(p.client_id),Number(p.amount)]))
+    .filter(([date])=>String(date).startsWith(month)).sort((a,b)=>a[0].localeCompare(b[0]));
+   const inc=entries.reduce((n,x)=>n+Math.max(0,x[2]),0),out=entries.reduce((n,x)=>n-Math.min(0,x[2]),0);
+   open(title,`<div class="profit"><div>Entrate<b>${money(inc)}</b></div><div>Uscite<b>${money(out)}</b></div><div>Saldo<b>${money(inc-out)}</b></div></div>`+entries.map(([date,name,value])=>`<div class="proLine"><span>${esc(formatDate(date))} · ${esc(name)}</span><b>${money(value)}</b></div>`).join(""));
+  };
+  area.onkeydown=e=>{if(["Enter"," "].includes(e.key)){e.preventDefault();area.onclick();}};
+  svg.append(area);
+ }
+}
+window.addEventListener("igea:render",monthChart);monthChart();
+
+
+function saveDetails(a){
+ if(!el("proHours").reportValidity())return false;
+ const data={hours:el("proHours").value,service:el("serviceDue").value,warranty:el("warrantyDue").value};
+ if(!put(a.id,data))return false;
+ reminders();return true;
+}
+document.addEventListener("input",e=>{
+ if(e.target.dataset.hours){
+  const a=job(e.target.dataset.hours);el("marginStats").innerHTML=stats(a,getJobFinancials(a),Number(e.target.value));
+ }
+});
+function speak(id,b){
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const field=el(id);field.focus();
+ if(!R){toast("Usa il microfono della tastiera per dettare.");return;}
+ if(b.rec){b.rec.stop();return;}
+ const r=new R();r.lang="it-IT";b.rec=r;b.textContent="Termina";
+ r.onresult=e=>{field.value=(field.value+" "+e.results[0][0].transcript).trim();};
+ r.onerror=()=>toast("Dettatura non disponibile. Usa il microfono della tastiera.");
+ r.onend=()=>{b.rec=null;b.textContent="Detta";};
+ try{r.start();}catch{r.onend();toast("Usa la dettatura della tastiera.");}
+}
+function plan(){
+ const text=el("aiPrompt").value.trim();
+ if(!text){toast("Scrivi o detta l’intervento.");return;}
+ if((el("appointmentNotes").value||el("appointmentClient").value||el("jobValue").value)&&!confirm("Sostituire la bozza dell’appuntamento?"))return;
+ const norm=s=>s.toLowerCase().replace(/[^\p{L}\d]+/gu," ").trim();
+ const matches=clients.filter(c=>c.name&&(" "+norm(text)+" ").includes(" "+norm(c.name)+" "));
+ const date=new Date(),when=text.match(/\b(oggi|domani|dopodomani)\b/i)?.[1].toLowerCase();
+ const time=text.match(/(?:alle|ore)\s*(\d{1,2})(?:[:.](\d\d))?\b/i);
+ const amount=m=>m?Number(m[1].replace(/\.(?=\d{3}\b)/g,"").replace(",",".")):"";
+ const total=amount(text.match(/(?:preventivo|importo|totale)\s*(?:di |da )?€?\s*([\d.,]*\d)/i));
+ const advance=amount(text.match(/acconto (?:ricevuto|incassato)\s*(?:di )?€?\s*([\d.,]*\d)/i));
+ closeModal();pendingWorkTaskId=null;showPage("appointments");resetAppointmentForm();el("appointmentsComposer").open=true;
+ if(matches.length===1){el("appointmentClientId").value=matches[0].id;el("appointmentClient").value=matches[0].name;}
+ date.setDate(date.getDate()+({oggi:0,domani:1,dopodomani:2}[when]||0));
+ el("appointmentDate").value=when?[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-"):"";
+ el("appointmentTime").value=time?time[1].padStart(2,"0")+":"+(time[2]||"00"):"";
+ el("jobValue").value=total;el("jobAdvance").value=advance;el("appointmentNotes").value=text;
+ el("appointmentsComposer").scrollIntoView();toast("Verifica cliente, data, importi e note prima di salvare.");
+}
+el("expenseCategory").insertAdjacentHTML("afterend",'<datalist id="proCosts"><option>Materiali</option><option>Collaboratori</option><option>Trasporti</option><option>Noleggio</option><option>Altre spese</option></datalist>');
+el("expenseCategory").setAttribute("list","proCosts");
+const dlg=document.createElement("dialog");dlg.addEventListener("cancel",e=>{if(dlg.inert)e.preventDefault();});dlg.id="proDialog";document.body.append(dlg);
+const open=(title,body)=>{
+ dlg.innerHTML=`<div class="proLine"><h2>${title}</h2><button class="secondary" id="proClose">Chiudi</button></div>${body}<p id="proStatus" role="status"></p>`;
+ el("proClose").onclick=()=>dlg.close();dlg.showModal();
+};
+const status=t=>{if(el("proStatus"))el("proStatus").textContent=t;};
+function parseReceipt(raw){
+ const lines=raw.split(/\n/).map(x=>x.trim()).filter(Boolean);
+ const pick=lines.filter(x=>/totale|importo pagato|da pagare/i.test(x)&&!/sub\s*totale|imponibile|totale iva|resto/i.test(x));
+ const values=pick.map(x=>x.match(/(?:\d{1,3}(?:\.\d{3})+|\d+)[,.]\d{2}\b/g)?.at(-1)).filter(Boolean);
+ const n=values.at(-1)||"";
+ const date=raw.match(/\b(\d\d)[/.-](\d\d)[/.-](\d{4}|\d\d)\b/);
+ el("scanAmount").value=n.includes(",")?n.replaceAll(".","").replace(",","."):n;
+ el("scanVendor").value=lines.find(x=>/[a-z]{3}/i.test(x)&&!/fattura|documento commerciale|scontrino/i.test(x))||"";
+ el("scanDate").value=date?[date[3].padStart(4,"20"),date[2],date[1]].join("-"):"";
+ const targets=appointments.filter(a=>{
+  const c=findClient(a.client_id);return [c?.name,c?.address].some(x=>x?.length>4&&raw.toLowerCase().includes(x.toLowerCase()));
+ });
+ el("scanJob").value=targets.length===1?targets[0].id:"";
+ status("Controlla i valori proposti prima di proseguire.");
+}
+function scan(){
+ open("Leggi una spesa",`<p>Fotografa o scegli un’immagine. Il riconoscimento avviene sul dispositivo. Puoi anche incollare il testo.</p>
+ <input id="scanFile" type="file" accept="image/*">
+ <label>Testo rilevato<textarea id="scanText"></textarea></label><button class="secondary" id="parse">Estrai dati</button>
+ <label>Fornitore<input id="scanVendor"></label><div class="proFields"><label>Totale (€)<input type="number" min=".01" step=".01" id="scanAmount"></label><label>Data<input type="date" id="scanDate"></label></div>
+ <label>Lavoro<select id="scanJob"><option value="">Nessun lavoro</option>${appointments.map(a=>`<option value="${esc(a.id)}">${esc(clientName(a.client_id)+" · "+formatDate(a.date)+" · "+jobDisplayTitle(a,findClient(a.client_id)).slice(0,55))}</option>`).join("")}</select></label>
+ <button class="primary" id="useReceipt">Prepara movimento</button>`);
+ el("parse").onclick=()=>parseReceipt(el("scanText").value);
+ el("scanFile").onchange=async e=>{
+  const file=e.target.files[0],target=el("scanText");if(!file)return;
+  status("Lettura in corso…");let worker;
+  try{
+   if(!window.Tesseract)await new Promise((ok,fail)=>{
+    const s=document.createElement("script");s.crossOrigin="anonymous";s.integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F";s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";s.onload=ok;s.onerror=fail;document.head.append(s);
+   });
+   worker=await Tesseract.createWorker("ita",1,{logger:m=>{if(target.isConnected&&m.status==="recognizing text")status("Lettura "+Math.round(m.progress*100)+"%");}});
+   const {data}=await worker.recognize(file);
+   if(target.isConnected&&dlg.open){target.value=data.text;parseReceipt(data.text);}
+  }catch{if(target.isConnected)status("Lettura non riuscita. Incolla il testo o completa i campi a mano.");}
+  finally{await worker?.terminate();}
+ };
+ el("useReceipt").onclick=()=>{
+  if(!el("scanAmount").reportValidity()||!(Number(el("scanAmount").value)>0)||!el("scanVendor").value.trim()||!el("scanDate").value){status("Completa fornitore, importo e data.");return;}
+  if((el("expenseAmount").value||el("expenseDescription").value)&&!confirm("Sostituire il movimento in compilazione?"))return;
+  const a=job(el("scanJob").value);dlg.close();cost(a);
+  el("expenseDescription").value=el("scanVendor").value;el("expenseAmount").value=el("scanAmount").value;el("expenseDate").value=el("scanDate").value;
+  el("expenseCategory").value="";el("expenseNotes").value="";toast("Verifica la spesa e salva.");
+ };
+}
+
+
+async function jpeg(file){
+ const img=new Image(),url=URL.createObjectURL(file);
+ try{
+  img.src=url;await img.decode();
+  const c=document.createElement("canvas"),ratio=Math.min(1,1400/Math.max(img.width,img.height));
+  c.width=img.width*ratio;c.height=img.height*ratio;
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  return {src:c.toDataURL("image/jpeg",.82),w:c.width,h:c.height};
+ }finally{URL.revokeObjectURL(url);}
+}
+function report(a){
+ const c=findClient(a.client_id);
+ open("Rapportino intervento",`<p>${esc(c?.name)} · ${esc(formatDate(a.date))}</p>
+ <label>Data intervento<input type="date" id="rDate" value="${esc(a.date||today())}"></label>
+ <label>Lavorazioni eseguite<textarea id="rWork" rows="4" placeholder="Descrivi le attività eseguite"></textarea></label>
+ <label>Materiali utilizzati<textarea id="rMaterials"></textarea></label>
+ <label>Foto prima<input id="rBefore" type="file" accept="image/*" multiple></label>
+ <label>Foto dopo<input id="rAfter" type="file" accept="image/*" multiple></label>
+ <label>Nome del firmatario<input id="rPerson" value="${esc(c?.name||"")}"></label>
+ <p>Firma per presa visione</p><canvas id="rSign" width="840" height="280"></canvas>
+ <button class="secondary" id="rClear">Cancella firma</button>
+ <div class="proBar"><button class="primary" id="rDownload">Scarica PDF</button><button class="secondary" id="rShare">Condividi</button></div>
+ <button class="secondary" id="rStore">Archivia nei documenti del lavoro</button>`);
+ const pad=el("rSign"),ctx=pad.getContext("2d");let active=false,signed=false;
+ ctx.lineWidth=4;ctx.lineCap="round";ctx.strokeStyle="#10294a";
+ const clear=()=>{signed=false;ctx.clearRect(0,0,pad.width,pad.height);};
+ el("rClear").onclick=clear;
+ dlg.oninput=()=>{if(signed){clear();status("Dati modificati. Raccogli nuovamente la firma.");}el("rStore").disabled=false;};
+ dlg.onclose=()=>{dlg.oninput=null;dlg.onclose=null;};
+ const point=e=>{const r=pad.getBoundingClientRect();return [(e.clientX-r.left)*pad.width/r.width,(e.clientY-r.top)*pad.height/r.height];};
+ pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);active=true;ctx.beginPath();ctx.moveTo(...point(e));};
+ pad.onpointermove=e=>{if(active){ctx.lineTo(...point(e));ctx.stroke();signed=true;el("rStore").disabled=false;}};
+ pad.onlostpointercapture=()=>active=false;
+ async function make(){
+  if(!el("rWork").value.trim()||!el("rDate").value)throw Error("Inserisci data e lavorazioni.");
+  if(signed&&!el("rPerson").value.trim())throw Error("Indica il nome del firmatario.");
+  const d=new window.jspdf.jsPDF({unit:"mm",format:"a4",compress:true});
+  const date=el("rDate").value;
+  let y=0;
+  function header(){
+   d.setFillColor(16,39,71);d.rect(0,0,210,25,"F");d.setTextColor(255);d.setFont("helvetica","bold");d.setFontSize(15);d.text("IGEA IMPIANTI",15,15);d.setFontSize(10);d.text("RAPPORTINO   /   "+formatDate(date),195,15,{align:"right"});y=38;
+  }
+  function fit(h){if(y+h>275){d.addPage();header();}}
+  function block(title,text){
+   if(!text)return;
+   fit(16);d.setFont("helvetica","bold");d.setTextColor(17,89,177);d.setFontSize(10);d.text(title,15,y);y+=7;
+   d.setFont("helvetica","normal");d.setFontSize(10);
+   for(const line of d.splitTextToSize(text,178)){fit(6);d.setFont("helvetica","normal");d.setFontSize(10);d.setTextColor(20,40,65);d.text(line,15,y);y+=5;}
+   y+=6;
+  }
+  header();block("CLIENTE",[c?.name,c?.address,c?.city].filter(Boolean).join(" · "));
+  block("LAVORAZIONI ESEGUITE",el("rWork").value);block("MATERIALI UTILIZZATI",el("rMaterials").value);
+  if(info(a).hours)block("ORE LAVORATE",String(info(a).hours));
+  for(const [id,title] of [["rBefore","PRIMA"],["rAfter","DOPO"]]){
+   const files=Array.from(el(id).files);
+   for(let i=0;i<files.length;i+=2){
+    fit(77);d.setFont("helvetica","bold");d.setTextColor(17,89,177);d.text(title,15,y);y+=4;
+    for(const [j,file] of files.slice(i,i+2).entries()){
+     const img=await jpeg(file),k=Math.min(86/img.w,63/img.h);
+     d.addImage(img.src,"JPEG",15+j*92,y,img.w*k,img.h*k);
+    }
+    y+=72;
+   }
+  }
+  fit(51);block("FIRMA PER PRESA VISIONE",signed?el("rPerson").value:"Firma non acquisita");
+  if(signed){fit(31);d.addImage(pad.toDataURL(),"PNG",15,y,84,28);}
+  const pages=d.getNumberOfPages();
+  for(let i=1;i<=pages;i++){d.setPage(i);d.setTextColor(70,90,110);d.setFontSize(8);d.text("IGEA IMPIANTI    /    "+i+" di "+pages,195,287,{align:"right"});}
+  return new File([d.output("blob")],"Rapportino-IGEA-"+date+".pdf",{type:"application/pdf"});
+ }
+ for(const id of ["rDownload","rShare","rStore"])el(id).onclick=async()=>{
+  dlg.inert=true;status("Preparazione PDF…");
+  try{
+   const file=await make();
+   if(id==="rStore"){
+    const path=currentUser.id+"/"+a.client_id+"/"+a.id+"/"+Date.now()+"-"+file.name;
+    const bucket=supabaseClient.storage.from("job-documents");
+    const up=await bucket.upload(path,file,{contentType:file.type,upsert:false});
+    if(up.error)throw up.error;
+    const row={appointment_id:a.id,client_id:a.client_id,name:file.name,storage_path:path,mime_type:file.type,user_id:currentUser.id};
+    const ins=await supabaseClient.from("job_documents").insert(row).select().single();
+    if(ins.error){await bucket.remove([path]);throw ins.error;}
+    jobDocuments.unshift(ins.data);el(id).disabled=true;status("Archiviato nei documenti del lavoro.");
+   }else if(id==="rShare"&&navigator.canShare?.({files:[file]})){
+    await navigator.share({files:[file],title:"Rapportino IGEA"});status("Condivisione completata.");
+   }else{
+    const link=document.createElement("a");link.href=URL.createObjectURL(file);link.download=file.name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);status("Scaricamento avviato.");
+   }
+  }catch(e){status(e.name==="AbortError"?"Operazione annullata":e.message||"Errore nella creazione del PDF.");}
+  finally{dlg.inert=false;}
+ };
+}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;
+ const t=b.dataset;
+ if(t.hoursSave&&saveDetails(job(t.hoursSave)))toast("Ore e scadenze salvate sul dispositivo.");
+ if(t.report&&saveDetails(job(t.report)))report(job(t.report));
+ if(t.ics)exportDates(job(t.ics));
+ if(t.cost)cost(job(t.cost));
+ if(t.dictate)speak(t.dictate,b);
+ if("plan" in t)plan();
+ if("scan" in t)scan();
+ if("bills" in t)showPage("payments");
+ if(t.follow)changeQuoteStatus(t.follow);
+});
+})();

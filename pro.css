@@ -1,0 +1,36 @@
+body[data-auth=ready]{--panel:#121f32;--muted:#b3c4df}
+body[data-auth=ready] .card,body[data-auth=ready] .igea-job-card{background:linear-gradient(135deg,#16283f,#101d31);border:1px solid #293f5d;border-radius:18px}
+body[data-auth=ready] .item,body[data-auth=ready] .stat{background:#112037;border-color:#314766}
+body[data-auth=ready] .primary{background:linear-gradient(120deg,#176dd9,#195ac4);color:white}
+body[data-auth=ready] button{transition:background-color .16s,transform .15s}
+body[data-auth=ready] button:active{transform:scale(.98)}
+.proPanel,#proDialog{padding:16px;border:1px solid #324e70;background:#10213a;color:#eef6ff;border-radius:17px;margin:12px 0;overflow-wrap:anywhere}
+#proDialog{position:fixed;margin:auto;width:min(94vw,620px);max-height:90dvh;overscroll-behavior:contain}
+#proDialog::backdrop{background:#020a19d9;backdrop-filter:blur(6px)}
+#proDialog :is(button,input,textarea,select),.proPanel button,.proBar button{min-height:44px;white-space:normal;min-width:0}
+#proDialog :is(input,textarea,select),.proFields :is(input,select){width:100%;font-size:16px;min-width:0}
+#proDialog label,.proFields label,.proPanel label{display:block;color:#ccdef4;font-size:13px;margin:10px 0 4px;min-width:0;line-height:1.5}
+#proDialog p,.proPanel small,.proFields small{display:block;font-size:12px;color:#b9c9e0;line-height:1.55;margin:9px 0}
+#proDialog h2{font-size:19px}
+#proDialog button,.proBar button,.proPanel button{padding:11px 9px;font-size:13px;border-radius:12px}
+#rSign{width:100%;background:white;touch-action:none;border-radius:12px}
+.proBar,.proFields,.profit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0;align-items:end}
+.proFields .wide{grid-column:1/-1}
+.proLine,.proPanel summary,#offerSummary .between{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;padding:8px 0}
+.proPanel summary{cursor:pointer;font-weight:650}
+#alerts{margin-bottom:22px;padding:9px 16px}
+#alertCount{border-radius:16px;padding:4px 10px;background:#224c85;color:#deefff}
+#alertList{max-height:45dvh;overflow:auto}
+#alertList .proReminder{background:none;border-bottom:1px solid #2e4562;text-align:left;width:100%;color:#fff;font-size:14px}
+.profit{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.profit>div{background:#193458;color:#c7dcfc;padding:9px;border-radius:12px;font-size:11px}
+.profit b{display:block;margin-top:6px;color:#7ce6ce;font-size:14px}
+.loss{color:#ffb198!important}
+#offerSummary{color:#add0ff;margin:10px 0}
+#offerTemplate{margin:8px 0}
+#modalContent:has(.igea-detail){max-height:87dvh;overflow-y:auto}
+@media(max-width:600px){body[data-auth=ready] :is(input,select,textarea):focus{font-size:16px} .profit{grid-template-columns:1fr 1fr}.profit>div:last-child{grid-column:1/-1} .proFields input[type=date]{padding:6px;font-size:13px}}
+@media(prefers-reduced-motion:no-preference){main>section:not(.hidden),#proDialog[open]{animation:proEnter .22s ease-out}@keyframes proEnter{from{opacity:.5;translate:0 6px}to{opacity:1;translate:0 0}}}
+#cashflowChart [data-month]{cursor:pointer}
+#cashflowChart [data-month]:is(:focus,:hover){fill:#60afff25}
+#modalContent .proPanel>button{margin:4px 0;width:100%}
