@@ -10,6 +10,13 @@ let editingQuoteId = null;
 const q = id => document.getElementById(id);
 const round2 = value => Math.round((Number(value) || 0) * 100) / 100;
 
+// Price in cents and quantity in hundredths. Round once per line.
+function lineAmount(item){
+    const cents=Math.round(Math.max(0,Number(item.price)||0)*100);
+    const units=Math.round(Math.max(0,Number(item.quantity)||0)*100);
+    return Math.round(cents*units/100)/100;
+}
+
 function installQuoteStyles(){
     const style = document.createElement("style");
     style.textContent = `
@@ -55,12 +62,12 @@ function installQuotePage(){
     section.className = "hidden";
     section.innerHTML = `
         <div class="quote-tabs">
-            <button id="quoteCreateTab" class="active" onclick="showQuoteArea('create')">🧾 Crea preventivo</button>
-            <button id="quoteArticlesTab" onclick="showQuoteArea('articles')">📦 Articoli</button>
+            <button id="quoteCreateTab" class="active" onclick="showQuoteArea('create')">Preventivo</button>
+            <button id="quoteArticlesTab" onclick="showQuoteArea('articles')">Catalogo</button>
         </div>
         <div id="quoteCreateArea">
         <div class="card">
-            <h2>Nuovo preventivo</h2>
+            <div class="between"><h2 id="quoteHeading">Nuovo preventivo</h2><a href="#quoteSearch">Archivio ↓</a></div>
 
             <label>Cliente</label>
             <select id="quoteClient"></select>
@@ -77,7 +84,7 @@ function installQuotePage(){
                 </div>
             </div>
 
-            <label>Oggetto del preventivo</label>
+            <div id="quoteDue"></div><label>Oggetto del preventivo</label>
             <input id="quoteSubject" placeholder="Es. Realizzazione impianto elettrico">
 
             <div class="divider"></div>
@@ -90,8 +97,8 @@ function installQuotePage(){
             <div id="quoteItems"></div>
 
             <div class="quote-entry-actions">
-                <button id="addQuoteItemButton" class="secondary" onclick="addQuoteItem({},'manual')">✍️ Scrivi voce manuale</button>
-                <button id="addQuoteCatalogButton" class="secondary" onclick="addQuoteItem({},'catalog')">📦 Scegli dal database</button>
+                <button id="addQuoteItemButton" class="secondary" onclick="addQuoteItem({},'manual')">+ Voce manuale</button>
+                <button id="addQuoteCatalogButton" class="secondary" onclick="addQuoteItem({},'catalog')">+ Dal catalogo</button>
             </div>
             <p class="sub" style="margin-top:8px">Puoi combinare voci manuali e articoli del catalogo. I prezzi modificati qui non cambiano quelli del database.</p>
 
@@ -106,10 +113,17 @@ function installQuotePage(){
 
             <textarea
                 id="quoteNotes"
-                placeholder="Condizioni di pagamento, esclusioni, altre note...">Il presente preventivo ha validità di 30 giorni dalla data di emissione. I prezzi indicati sono da intendersi IVA esclusa, salvo diversa indicazione.</textarea>
+                placeholder="Condizioni di pagamento, esclusioni, altre note...">I prezzi indicati sono da intendersi IVA esclusa, salvo diversa indicazione.</textarea>
 
             <button
-                id="emitQuoteButton"
+                id="previewQuote" class="secondary">Anteprima PDF</button>
+            <dialog id="quoteProof" aria-label="Anteprima preventivo">
+                <div class="between"><b>Anteprima</b><strong id="proofAmount"></strong></div>
+                <iframe id="proofFrame" title="PDF prima del salvataggio"></iframe>
+                <a id="proofLink" target="_blank" rel="noopener">Apri PDF a schermo intero ↗</a>
+                <div class="quote-entry-actions"><button class="secondary" id="proofBack">Torna alle modifiche</button><button class="primary" id="proofSave">Salva e crea PDF</button></div>
+            </dialog>
+            <button id="emitQuoteButton"
                 class="primary"
                 onclick="emitQuote()">
                 Emetti e crea PDF
@@ -125,7 +139,7 @@ function installQuotePage(){
         </div>
 
         <div class="card">
-            <h2>📚 Preventivi emessi</h2>
+            <h2>Archivio preventivi</h2>
 
             <input
                 id="quoteSearch"
@@ -339,6 +353,7 @@ window.addQuoteItem=function(item={},mode="manual"){
 
         quantity:
             item.quantity??1,
+        unit:item.unit||"",
         entry_mode:
             item.entry_mode || (item.article_id ? "catalog" : mode)
     });
@@ -418,10 +433,11 @@ window.searchQuoteArticles=function(
 
     if(!quoteItems[index])return;
 
+    const changed=quoteItems[index].article!==String(value||"");
     quoteItems[index].article=
         String(value||"");
 
-    quoteItems[index].article_id="";
+    if(changed)quoteItems[index].article_id="";
 
     updateQuoteTotals();
 
@@ -550,6 +566,10 @@ function renderQuoteItems(){
             `}
 
             <div class="grid-quote">
+                <div><label>Unità</label>
+                <select aria-label="Unità voce ${index+1}" onchange="updateQuoteItem(${index},'unit',this.value)">
+                    ${["","pz","m","m²","h","kit","a corpo"].map(u=>`<option value="${u}" ${item.unit===u?"selected":""}>${u||"—"}</option>`).join("")}
+                </select></div>
 
                 <div>
 
@@ -592,10 +612,7 @@ function renderQuoteItems(){
 
                 <b id="quoteLineTotal${index}">
                     ${money(
-                        round2(
-                            item.price*
-                            item.quantity
-                        )
+                        lineAmount(item)
                     )}
                 </b>
 
@@ -624,18 +641,7 @@ function updateQuoteTotals(){
     quoteItems.forEach(
         (item,index)=>{
 
-            const line=
-                round2(
-                    Math.max(
-                        0,
-                        Number(item.price)||0
-                    )
-                    *
-                    Math.max(
-                        0,
-                        Number(item.quantity)||0
-                    )
-                );
+            const line=lineAmount(item);
 
             total=
                 round2(
@@ -1248,6 +1254,7 @@ window.renderArticles=function(searchValue){
 window.emitQuote=async function(){
 
     if(quoteSaving)return;
+    try{validateQuote();}catch(e){alert(e.message);return;}
 
     const client=
         findClient(
@@ -1265,6 +1272,7 @@ window.emitQuote=async function(){
 
     const cleanItems=
         quoteItems.map(item=>({
+            unit:item.unit||"",
 
             article_id:
                 item.article_id||null,
@@ -1289,10 +1297,7 @@ window.emitQuote=async function(){
                 round2(item.quantity),
 
             total:
-                round2(
-                    item.price*
-                    item.quantity
-                )
+                lineAmount(item)
         }));
 
     if(!cleanItems.length){
@@ -1320,6 +1325,7 @@ window.emitQuote=async function(){
     }
 
     quoteSaving=true;
+    q("quoteCreateArea").inert=true;
 
     const button=
         q("emitQuoteButton");
@@ -1430,32 +1436,22 @@ window.emitQuote=async function(){
             quotes.unshift(data);
         }
 
-        await createQuotePDF(
-            data,
-            client
-        );
-
-        const wasEditing=
-            Boolean(editingQuoteId);
-
+        const wasEditing=Boolean(editingQuoteId);
         resetQuoteForm();
-
         renderQuotes();
-
-        toast(
-            wasEditing
-                ?"Preventivo aggiornato e PDF creato"
-                :"Preventivo emesso e PDF creato"
-        );
-
+        try{
+            await createQuotePDF(data,client);
+            toast(wasEditing?"Preventivo aggiornato e PDF creato":"Preventivo emesso e PDF creato");
+        }catch(error){
+            alert("Preventivo salvato. Riprova a scaricare il PDF dall’archivio. "+error.message);
+        }
+    }catch(error){
+        alert("Verifica il salvataggio in archivio prima di riprovare. "+error.message);
     }finally{
-
         quoteSaving=false;
-
+        q("quoteCreateArea").inert=false;
         button.disabled=false;
-
-        button.textContent=
-            "Emetti e crea PDF";
+        button.textContent=editingQuoteId?"Salva modifiche e crea PDF":"Emetti e crea PDF";
     }
 };
 
@@ -1471,6 +1467,7 @@ window.editQuote=function(id){
 
     editingQuoteId=
         quote.id;
+    q("quoteHeading").textContent="Modifica "+quote.quote_number;
 
     showQuoteArea("create");
 
@@ -1485,12 +1482,13 @@ window.editQuote=function(id){
 
     q("quoteValidity").value=
         quote.validity_days||30;
+    dueLabel();
 
     q("quoteSubject").value=
         quote.subject||"";
 
     q("quoteNotes").value=
-        quote.notes||"";
+        (quote.notes||"").replace(/^Il presente preventivo ha validità di 30 giorni dalla data di emissione\. (?=I prezzi indicati sono da intendersi IVA esclusa, salvo diversa indicazione\.)/,"");
 
     quoteItems=
         (quote.items||[])
@@ -1535,12 +1533,8 @@ async function(id){
 
     if(!quote)return;
 
-    await createQuotePDF(
-        quote,
-        findClient(
-            quote.client_id
-        )
-    );
+    try{await createQuotePDF(quote,findClient(quote.client_id));}
+    catch(e){alert(e.message);}
 };
 
 window.shareQuoteWhatsApp=
@@ -2201,6 +2195,7 @@ function renderQuotes(){
                     </div>
 
                     <div class="quote-actions">
+                    <button class="secondary" data-copy-quote="${escapeHTML(item.id)}">Duplica</button>
 
                         <button
                             class="secondary"
@@ -2280,1096 +2275,186 @@ function loadQuoteLogo(){
 }
 
 
-async function createManualQuotePDF(quote,client,options={}){
-    const {jsPDF}=window.jspdf;
-    const doc=new jsPDF({unit:"mm",format:"a4",orientation:"portrait"});
+function expiry(date,days){
+    const d=new Date(date+"T12:00:00");
+    d.setDate(d.getDate()+Number(days||30));
+    return d.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit",year:"numeric"});
+}
+
+async function createQuotePDF(quote,client,options={}){
+    if(!window.jspdf)throw new Error("PDF non disponibile. Controlla la connessione.");
+    const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",compress:true});
     const logo=await loadQuoteLogo();
-    const navy=[19,38,58],blue=[20,121,201],ice=[233,240,245],pale=[246,249,251],ink=[18,24,32];
-    const width=210,height=297,left=15,right=195;
-    const items=Array.isArray(quote.items)?quote.items:[];
-    // Compatta automaticamente un preventivo con una sola lavorazione manuale,
-    // evitando una pagina aggiuntiva soltanto per totale, note e firma.
-    const oneManual=items.length===1 && !items[0]?.article_id;
-    const compact=oneManual && (String(items[0].description||"").length+String(items[0].text||"").length)<1900;
-    const limitY=compact?274:265;
-    const moneyText=n=>money(Number(n)||0);
-    const safe=v=>String(v??"");
-    const companyLines=["Titolare: Ciro Igea","Via Maria Maligran 15 - 80147 Napoli (NA)","Codice fiscale: GIECRI93S14F839O"];
-    const clientLines=[
-        client?.name||"Cliente non indicato",client?.address||"",client?.city||"",
-        client?.phone?"Tel. "+client.phone:"",client?.email||""
-    ].filter(Boolean);
-    function newPageBackground(){
-        doc.setFillColor(...ice);doc.rect(0,0,width,height,"F");
-        doc.setFillColor(255,255,255);doc.rect(0,0,width,51,"F");
-        doc.setFillColor(...blue);doc.rect(0,51,width,2.5,"F");
+    const ink=[16,36,64],blue=[14,91,188],muted=[70,91,115],ice=[238,245,253],white=[255,255,255];
+    const clean=v=>String(v??"").replace(/[\u00a0\u202f]/g," ").replace(/\r/g,"");
+    const number=clean(quote.quote_number||"ANTEPRIMA");
+    const euro=n=>clean(money(n));
+    const set=(size,bold,color)=>{doc.setFont("helvetica",bold?"bold":"normal");doc.setFontSize(size);doc.setTextColor(...color);};
+    function txt(value,x,y,size=9,bold=false,color=ink,align="left",max=180){
+        set(size,bold,color);
+        const s=clean(value),w=doc.getTextWidth(s);
+        if(w>max)doc.setFontSize(size*max/w);
+        doc.text(s,x,y,{align});
     }
-    newPageBackground();
-    if(logo){
-        try{doc.addImage(logo,"PNG",20,3,170,43,undefined,"FAST");}
-        catch(error){console.warn("Logo preventivo non inserito",error);}
-    }else{
-        doc.setFont("helvetica","bold");doc.setFontSize(19);doc.setTextColor(...navy);
-        doc.text("IGEA IMPIANTI",15,22);
+    function wrap(value,width,size=9,bold=false){
+        set(size,bold,ink);
+        return doc.splitTextToSize(clean(value),width);
     }
-    doc.setFillColor(...navy);doc.roundedRect(116,38,79,25,3,3,"F");
-    doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");
-    doc.setFontSize(14);doc.text("PREVENTIVO",122,47);
-    doc.setTextColor(117,198,242);doc.setFontSize(8.5);
-    doc.text(safe(quote.quote_number||"-"),122,57);
-    doc.setTextColor(255,255,255);doc.setFontSize(8);
-    doc.text(formatDate(quote.quote_date),189,47,{align:"right"});
-    doc.setTextColor(201,213,222);doc.setFont("helvetica","normal");doc.setFontSize(7);
-    doc.text("VALIDO "+(quote.validity_days||30)+" GIORNI",189,57,{align:"right"});
-
-    const cardY=compact?65:69;
-    const cardH=compact?34:Math.max(35,17+Math.max(companyLines.length,clientLines.length)*4.5);
-    doc.setFillColor(...pale);doc.roundedRect(15,cardY,86,cardH,2.5,2.5,"F");
-    doc.setFillColor(255,255,255);doc.setDrawColor(207,216,223);
-    doc.roundedRect(109,cardY,86,cardH,2.5,2.5,"FD");
-    doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(...blue);
-    doc.text("FORNITORE",20,cardY+10);doc.text("DESTINATARIO",114,cardY+10);
-    doc.setFontSize(9);doc.setTextColor(...ink);
-    doc.text("IGEA IMPIANTI",20,cardY+17);
-    doc.text(doc.splitTextToSize(safe(clientLines[0]),77),114,cardY+17);
-    doc.setFont("helvetica","normal");doc.setFontSize(7.7);
-    doc.text(companyLines,20,cardY+22,{lineHeightFactor:1.3});
-    if(clientLines.length>1)
-        doc.text(clientLines.slice(1).flatMap(line=>doc.splitTextToSize(safe(line),76)),114,cardY+22,{lineHeightFactor:1.3});
-
-    let y=cardY+cardH+(compact?5:9);
+    function rule(y){doc.setDrawColor(206,219,233);doc.setLineWidth(.25);doc.line(15,y,195,y);}
+    function fill(x,y,w,h,color){doc.setFillColor(...color);doc.rect(x,y,w,h,"F");}
+    doc.setProperties({title:"Preventivo "+number,author:"IGEA Impianti"});
+    let y=0;
+    function page(first=false){
+        if(!first)doc.addPage();
+        fill(0,0,210,2,blue);
+        if(first){
+            if(logo)doc.addImage(logo,"PNG",10,4,99,33,undefined,"FAST");
+            else txt("IGEA IMPIANTI",15,23,20,true);
+            txt("PREVENTIVO",195,17,18,true,ink,"right");
+            txt(number,195,24,11,true,blue,"right",76);
+            txt("Emesso il "+formatDate(quote.quote_date)+"   /   Valido fino al "+expiry(quote.quote_date,quote.validity_days),195,31,8,false,muted,"right",84);
+            y=39;
+        }else{
+            txt("IGEA IMPIANTI",15,14,10,true);
+            txt("PREVENTIVO    /    "+number,195,14,9,true,blue,"right",120);
+            rule(18);y=26;
+        }
+    }
+    function room(h){if(y+h>275)page();}
+    page(true);
+    const issuer=["IGEA IMPIANTI","Titolare: Ciro Igea","Via Maria Maligran 15 - 80147 Napoli (NA)","Codice fiscale: GIECRI93S14F839O"];
+    const recipient=[client?.name||"Cliente",client?.address,client?.city,client?.phone,client?.email].filter(Boolean);
+    const details=arr=>arr.flatMap((s,i)=>wrap(s,79,i?8.5:10,!i).map(line=>({line,bold:i===0})));
+    const columns=[details(issuer),details(recipient)];
+    while(columns.some(c=>c.length)){
+        const n=Math.min(40,Math.max(...columns.map(c=>c.length)));
+        const h=14+n*4.6;
+        room(h);
+        fill(15,y,180,h,ice);
+        columns.forEach((c,i)=>{
+            const x=20+i*90;
+            txt(i?"CLIENTE":"FORNITORE",x,y+6,7.5,true,blue);
+            c.splice(0,n).forEach(({line,bold},j)=>txt(line,x,y+12+j*4.6,bold?10:8.5,bold,ink,"left",79));
+        });
+        y+=h+7;
+    }
     if(quote.subject){
-        doc.setFont("helvetica","normal");doc.setFontSize(8.5);
-        const subjectLines=doc.splitTextToSize(safe(quote.subject),147);
-        const subjectH=compact?Math.max(12,6+subjectLines.length*3.9):Math.max(15,9+subjectLines.length*4.2);
-        doc.setFillColor(255,255,255);doc.roundedRect(left,y,180,subjectH,2.5,2.5,"F");
-        doc.setTextColor(...blue);doc.setFont("helvetica","bold");doc.setFontSize(8);
-        doc.text("OGGETTO",20,y+7);
-        doc.setFont("helvetica","normal");doc.setTextColor(...ink);doc.setFontSize(8.5);
-        doc.text(subjectLines,43,y+7);
-        y+=subjectH+(compact?4:7);
+        room(19);
+        txt("OGGETTO",15,y,7.5,true,blue);y+=6;
+        for(const s of wrap(quote.subject,179,12,true)){room(6);txt(s,15,y,12,true);y+=5.5;}
+        y+=2;
     }
-
-    // Le voci manuali usano tutta la larghezza utile del foglio:
-    // titolo e testo in orizzontale, non nella stretta colonna descrizione.
-    const manualItems=items.filter(item=>!item.article_id);
-    const catalogItems=items.filter(item=>!!item.article_id);
-
-    function continuationPage(){
-        doc.addPage();
-        newPageBackground();
-        y=65;
-        doc.setFont("helvetica","bold");
-        doc.setTextColor(...navy);
-        doc.setFontSize(10);
-        doc.text("CONTINUAZIONE LAVORAZIONI",15,y);
+    function tableHead(){
+        fill(15,y,180,9,ink);
+        ["VOCE","LAVORAZIONI E MATERIALI","Q.TÀ","UNITARIO","IMPORTO"].forEach((s,i)=>
+            txt(s,[18,31,135,162,192][i],y+5.9,7.4,true,white,i>1?"right":"left"));
         y+=9;
     }
-    function ensureRoom(mm){
-        if(y+mm>limitY)continuationPage();
-    }
-    function writeWideText(value,size=9,lineH=4.6){
-        const paragraphs=safe(value).split(/\r?\n/);
-        doc.setFont("helvetica","normal");doc.setFontSize(size);doc.setTextColor(...ink);
-        for(const p of paragraphs){
-            const lines=doc.splitTextToSize(p.trim()||" ",compact?174:168);
-            for(const line of lines){
-                ensureRoom(lineH+2);
-                doc.text(line,21,y);
-                y+=lineH;
-            }
-            if(p.trim())y+=compact?0.4:1.4;
+    room(27);tableHead();
+    for(const [i,item] of (quote.items||[]).entries()){
+        const lines=wrap(item.article,80,9.5,true).map(s=>[s,true]);
+        for(const value of [item.description,item.text]){
+            if(value)for(const s of wrap(value,80,8.5))lines.push([s,false]);
         }
-    }
-
-    for(let i=0;i<manualItems.length;i++){
-        const item=manualItems[i];
-        ensureRoom(compact?18:26);
-        doc.setFillColor(...navy);
-        doc.rect(15,y,180,8,"F");
-        doc.setFont("helvetica","bold");doc.setTextColor(255,255,255);doc.setFontSize(8.8);
-        const titleLines=doc.splitTextToSize((i+1)+". "+safe(item.article||"Lavorazione"),160);
-        // Mantiene il titolo leggibile anche quando supera una riga.
-        doc.text(titleLines[0]||"Lavorazione",19,y+5.4);
-        // Distanza reale tra barra blu e prima riga: niente sovrapposizione.
-        y+=compact?15:17;
-        if(titleLines.length>1){
-            doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(...navy);
-            for(const line of titleLines.slice(1)){ensureRoom(6);doc.text(line,21,y);y+=5;}
+        if(!lines.length)lines.push(["Lavorazione",true]);
+        if(y+Math.min(190,8+lines.length*4.4)>275){page();tableHead();}
+        y+=6;
+        txt(String(i+1).padStart(2,"0"),18,y,8,true,blue);
+        txt([Number(item.quantity).toLocaleString("it-IT"),item.unit].filter(Boolean).join(" "),135,y,8.5,false,ink,"right",22);
+        txt(euro(item.price),162,y,8.5,false,ink,"right",25);
+        txt(euro(item.total??lineAmount(item)),192,y,9,true,ink,"right",28);
+        for(const [s,bold] of lines){
+            if(y>271){page();tableHead();y+=6;txt(String(i+1).padStart(2,"0"),18,y,8,true,blue);}
+            txt(s,31,y,bold?9.5:8.5,bold,bold?ink:muted,"left",80);y+=4.4;
         }
-        if(item.description){writeWideText(item.description,compact?8.5:9,compact?4.1:4.5);y+=compact?2:3;}
-        if(item.text){writeWideText(item.text,compact?8.5:9,compact?4.1:4.6);y+=compact?2:4;}
-        ensureRoom(compact?9:12);
-        doc.setDrawColor(218,225,232);doc.line(19,y,191,y);
-        doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(88,98,108);
-        doc.text("Q.tà "+safe(item.quantity)+"  |  Prezzo unitario "+moneyText(item.price),21,y+5);
-        doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(...blue);
-        doc.text(moneyText(item.total),189,y+5,{align:"right"});
-        y+=compact?10:14;
+        y+=1;rule(y);
     }
-
-    if(catalogItems.length){
-        ensureRoom(25);
-        doc.autoTable({
-            startY:y,
-            margin:{left:15,right:15,top:22,bottom:27},
-            head:[["#","ARTICOLO","DESCRIZIONE","Q.TÀ","PREZZO UNIT.","TOTALE"]],
-            body:catalogItems.map((item,index)=>[
-                String(index+1),safe(item.article),safe(item.description),
-                safe(item.quantity).replace(".",","),moneyText(item.price),moneyText(item.total)
-            ]),
-            theme:"plain",showHead:"everyPage",rowPageBreak:"auto",
-            styles:{
-                font:"helvetica",fontSize:8,overflow:"linebreak",
-                cellPadding:{top:3,bottom:3,left:2,right:2},
-                textColor:ink,valign:"middle",lineColor:[225,228,232],lineWidth:{bottom:0.25}
-            },
-            headStyles:{fillColor:navy,textColor:[255,255,255],fontStyle:"bold",fontSize:7.2,lineWidth:0},
-            alternateRowStyles:{fillColor:[243,247,250]},
-            columnStyles:{
-                0:{cellWidth:8,halign:"center"},1:{cellWidth:37,fontStyle:"bold"},
-                2:{cellWidth:61},3:{cellWidth:13,halign:"right"},
-                4:{cellWidth:30,halign:"right"},5:{cellWidth:31,halign:"right",fontStyle:"bold"}
-            },
-            willDrawPage:data=>{if(data.pageNumber>1)newPageBackground();}
-        });
-        y=doc.lastAutoTable.finalY+10;
+    const notes=quote.notes?wrap(quote.notes,178,8.5):[];
+    room(48+(notes.length?10+Math.min(8,notes.length)*4.3:0));
+    y+=4;fill(15,y,180,16,blue);
+    txt("TOTALE PREVENTIVO",20,y+10,9,true,white);
+    txt(euro(quote.total),190,y+10.7,16,true,white,"right",95);
+    y+=25;
+    if(notes.length){
+        txt("NOTE E CONDIZIONI",15,y,8,true,blue);y+=5;
+        for(const s of notes){room(5);txt(s,15,y,8.5,false,ink);y+=4.3;}
+        y+=4;
     }
-
-    ensureRoom(compact?22:37);
-    doc.setFillColor(...pale);doc.roundedRect(109,y,86,compact?18:23,2.5,2.5,"F");
-    doc.setFont("helvetica","bold");doc.setTextColor(...ink);doc.setFontSize(8.5);
-    doc.text("TOTALE PREVENTIVO",114,y+8);
-    doc.setTextColor(...blue);doc.setFontSize(16);
-    doc.text(moneyText(quote.total),190,y+(compact?14:16),{align:"right"});
-    doc.setFont("helvetica","normal");doc.setTextColor(...ink);doc.setFontSize(8.5);
-    doc.text("Validità: "+(quote.validity_days||30)+" giorni dalla data di emissione",15,y+8);
-    y+=compact?21:32;
-    if(quote.notes){
-        ensureRoom(compact?11:15);
-        doc.setFont("helvetica","normal");doc.setFontSize(8.5);
-        const lines=doc.splitTextToSize(safe(quote.notes),180);
-        doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(...blue);
-        doc.text("NOTE E CONDIZIONI",left,y);
-        y+=compact?5:7;
-        doc.setFont("helvetica","normal");doc.setFontSize(compact?7.6:8.5);doc.setTextColor(...ink);
-        for(const line of lines){
-            ensureRoom(5);
-            doc.text(line,left,y);
-            y+=compact?3.6:4.5;
-        }
-        y+=compact?2:6;
-    }
-    ensureRoom(compact?12:23);
-    doc.setDrawColor(170,176,182);doc.line(125,y+(compact?4:10),195,y+(compact?4:10));
-    doc.setFont("helvetica","normal");doc.setTextColor(90,97,105);doc.setFontSize(7.5);
-    doc.text("Firma del cliente per accettazione",160,y+(compact?8:15),{align:"center"});
+    room(21);
+    doc.setDrawColor(150,170,192);doc.line(15,y+13,77,y+13);doc.line(108,y+13,195,y+13);
+    txt("Luogo e data",15,y+18,8,false,muted);
+    txt("Firma del cliente per accettazione",108,y+18,8,false,muted);
     const count=doc.getNumberOfPages();
-    for(let p=1;p<=count;p++){
-        doc.setPage(p);
-        doc.setFillColor(...navy);doc.rect(0,278,width,19,"F");
-        doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(...blue);
-        doc.text("IGEA IMPIANTI",left,288);
-        doc.setTextColor(255,255,255);
-        doc.text("PREVENTIVO "+safe(quote.quote_number||"-")+" - PAGINA "+p+" DI "+count,right,288,{align:"right"});
+    for(let i=1;i<=count;i++){
+        doc.setPage(i);rule(281);
+        txt("IGEA IMPIANTI    /    "+number,15,288,8,true,muted,"left",140);
+        txt("Pagina "+i+" di "+count,195,288,8,false,muted,"right");
     }
-    const fileName=safe(quote.quote_number||"preventivo")+"-"+safe(client?.name||"cliente").replace(/[^a-z0-9]+/gi,"-")+".pdf";
+    const fileName=(number+"-"+(client?.name||"cliente")).replace(/[^a-z0-9-]+/gi,"-")+".pdf";
     if(options.output==="blob")return {blob:doc.output("blob"),fileName};
     doc.save(fileName);
     return {fileName};
 }
 
-async function createQuotePDF(
-    quote,
-    client,
-    options={}
-){
-
-    if(!window.jspdf){
-
-        alert(
-            "Libreria PDF non caricata. Controlla la connessione e riprova."
-        );
-
-        return;
-    }
-
-    if((quote.items||[]).some(item=>!item.article_id)){
-        return createManualQuotePDF(quote,client,options);
-    }
-
-    const {
-        jsPDF
-    }=
-        window.jspdf;
-
-    const doc=
-        new jsPDF({
-            unit:"mm",
-            format:"a4",
-            orientation:"portrait"
-        });
-
-    const logo=
-        await loadQuoteLogo();
-
-    const navy=[
-        19,
-        38,
-        58
-    ];
-
-    const blue=[
-        20,
-        121,
-        201
-    ];
-
-    const ice=[
-        233,
-        240,
-        245
-    ];
-
-    const pale=[
-        246,
-        249,
-        251
-    ];
-
-    const ink=[
-        18,
-        24,
-        32
-    ];
-
-    const pageWidth=
-        doc.internal
-            .pageSize
-            .getWidth();
-
-    const left=15;
-
-    const right=
-        pageWidth-15;
-
-    doc.setFillColor(...ice);
-
-    doc.rect(
-        0,
-        0,
-        pageWidth,
-        297,
-        "F"
-    );
-
-    doc.setFillColor(
-        255,
-        255,
-        255
-    );
-
-    doc.rect(
-        0,
-        0,
-        pageWidth,
-        51,
-        "F"
-    );
-
-    if(logo){
-
-        try{
-
-            doc.addImage(
-                logo,
-                "PNG",
-                20,
-                3,
-                170,
-                43,
-                undefined,
-                "FAST"
-            );
-
-        }catch(error){
-
-            console.warn(
-                "Logo non inserito nel PDF",
-                error
-            );
-        }
-
-    }else{
-
-        doc.setTextColor(
-            ...navy
-        );
-
-        doc.setFont(
-            "helvetica",
-            "bold"
-        );
-
-        doc.setFontSize(19);
-
-        doc.text(
-            "IGEA IMPIANTI",
-            15,
-            18
-        );
-
-        doc.setFont(
-            "helvetica",
-            "normal"
-        );
-
-        doc.setFontSize(9);
-
-        doc.text(
-            "IMPIANTI ELETTRICI E TECNOLOGICI",
-            15,
-            25
-        );
-    }
-
-    doc.setFillColor(
-        ...blue
-    );
-
-    doc.rect(
-        0,
-        51,
-        pageWidth,
-        2.5,
-        "F"
-    );
-
-    doc.setFillColor(
-        ...navy
-    );
-
-    doc.roundedRect(
-        116,
-        38,
-        79,
-        25,
-        3,
-        3,
-        "F"
-    );
-
-    doc.setTextColor(
-        255,
-        255,
-        255
-    );
-
-    doc.setFont(
-        "helvetica",
-        "bold"
-    );
-
-    doc.setFontSize(14);
-
-    doc.text(
-        "PREVENTIVO",
-        122,
-        47
-    );
-
-    doc.setTextColor(
-        117,
-        198,
-        242
-    );
-
-    doc.setFontSize(8.5);
-
-    doc.text(
-        String(
-            quote.quote_number||"-"
-        ),
-        122,
-        57
-    );
-
-    doc.setTextColor(
-        255,
-        255,
-        255
-    );
-
-    doc.setFontSize(8);
-
-    doc.text(
-        formatDate(
-            quote.quote_date
-        ),
-        189,
-        47,
-        {
-            align:"right"
-        }
-    );
-
-    doc.setTextColor(
-        201,
-        213,
-        222
-    );
-
-    doc.setFont(
-        "helvetica",
-        "normal"
-    );
-
-    doc.setFontSize(7);
-
-    doc.text(
-        `VALIDO ${quote.validity_days||30} GIORNI`,
-        189,
-        57,
-        {
-            align:"right"
-        }
-    );
-
-    const companyLines=[
-        "Titolare: Ciro Igea",
-        "Via Maria Maligran 15 - 80147 Napoli (NA)",
-        "Codice fiscale: GIECRI93S14F839O"
-    ];
-
-    const clientLines=[
-
-        client?.name||
-        "Cliente non indicato",
-
-        client?.address||"",
-
-        client?.city||"",
-
-        client?.phone
-            ?`Tel. ${client.phone}`
-            :"",
-
-        client?.email||""
-
-    ].filter(Boolean);
-
-    const cardY=69;
-
-    const cardH=
-        Math.max(
-            35,
-            14+
-            Math.max(
-                companyLines.length,
-                clientLines.length
-            )*4.6
-        );
-
-    doc.setFillColor(
-        ...pale
-    );
-
-    doc.roundedRect(
-        left,
-        cardY,
-        86,
-        cardH,
-        2.5,
-        2.5,
-        "F"
-    );
-
-    doc.setFillColor(
-        255,
-        255,
-        255
-    );
-
-    doc.setDrawColor(
-        207,
-        216,
-        223
-    );
-
-    doc.roundedRect(
-        109,
-        cardY,
-        86,
-        cardH,
-        2.5,
-        2.5,
-        "FD"
-    );
-
-    doc.setTextColor(
-        ...blue
-    );
-
-    doc.setFont(
-        "helvetica",
-        "bold"
-    );
-
-    doc.setFontSize(8);
-
-    doc.text(
-        "FORNITORE",
-        20,
-        84
-    );
-
-    doc.text(
-        "DESTINATARIO",
-        114,
-        84
-    );
-
-    doc.setTextColor(
-        ...ink
-    );
-
-    doc.setFontSize(9.2);
-
-    doc.text(
-        "IGEA IMPIANTI",
-        20,
-        91
-    );
-
-    doc.text(
-        clientLines[0],
-        114,
-        91
-    );
-
-    doc.setFont(
-        "helvetica",
-        "normal"
-    );
-
-    doc.setFontSize(7.8);
-
-    doc.text(
-        companyLines,
-        20,
-        96,
-        {
-            lineHeightFactor:1.35
-        }
-    );
-
-    if(clientLines.length>1){
-
-        doc.text(
-            clientLines.slice(1),
-            114,
-            96,
-            {
-                lineHeightFactor:1.35
-            }
-        );
-    }
-
-    let y=
-        cardY+
-        cardH+
-        9;
-
-    if(quote.subject){
-
-        const subjectLines=
-            doc.splitTextToSize(
-                quote.subject,
-                151
-            );
-
-        const subjectH=
-            Math.max(
-                14,
-                8+
-                subjectLines.length*
-                4.5
-            );
-
-        doc.setFillColor(
-            255,
-            255,
-            255
-        );
-
-        doc.roundedRect(
-            left,
-            y,
-            180,
-            subjectH,
-            2.5,
-            2.5,
-            "F"
-        );
-
-        doc.setTextColor(
-            ...blue
-        );
-
-        doc.setFont(
-            "helvetica",
-            "bold"
-        );
-
-        doc.setFontSize(8);
-
-        doc.text(
-            "OGGETTO",
-            20,
-            y+6
-        );
-
-        doc.setTextColor(
-            ...ink
-        );
-
-        doc.setFont(
-            "helvetica",
-            "normal"
-        );
-
-        doc.setFontSize(9);
-
-        doc.text(
-            subjectLines,
-            39,
-            y+6
-        );
-
-        y+=
-            subjectH+
-            7;
-    }
-
-    const rows=
-        (quote.items||[])
-        .map(
-            (item,index)=>[
-
-                String(index+1),
-
-                item.article||"",
-
-                item.description||"",
-
-                String(
-                    item.quantity
-                ).replace(
-                    ".",
-                    ","
-                ),
-
-                money(
-                    item.price
-                ),
-
-                money(
-                    item.total
-                )
-            ]
-        );
-
-    doc.autoTable({
-
-        startY:y,
-
-        margin:{
-            left,
-            right:15,
-            bottom:29
-        },
-
-        head:[[
-            "#",
-            "ARTICOLO",
-            "DESCRIZIONE",
-            "Q.TÀ",
-            "PREZZO UNIT.",
-            "TOTALE"
-        ]],
-
-        body:rows,
-
-        theme:"plain",
-
-        styles:{
-            font:"helvetica",
-            fontSize:8,
-            cellPadding:{
-                top:3,
-                bottom:3,
-                left:2,
-                right:2
-            },
-            textColor:ink,
-            valign:"middle",
-            lineColor:[
-                225,
-                228,
-                232
-            ],
-            lineWidth:{
-                bottom:0.25
-            }
-        },
-
-        headStyles:{
-            fillColor:navy,
-            textColor:[
-                255,
-                255,
-                255
-            ],
-            fontStyle:"bold",
-            fontSize:7.5,
-            halign:"left",
-            lineWidth:0
-        },
-
-        alternateRowStyles:{
-            fillColor:[
-                243,
-                247,
-                250
-            ]
-        },
-
-        willDrawPage:data=>{
-
-            if(data.pageNumber>1){
-
-                doc.setFillColor(
-                    ...ice
-                );
-
-                doc.rect(
-                    0,
-                    0,
-                    pageWidth,
-                    297,
-                    "F"
-                );
-            }
-        },
-
-        columnStyles:{
-
-            0:{
-                cellWidth:8,
-                halign:"center"
-            },
-
-            1:{
-                cellWidth:39,
-                fontStyle:"bold"
-            },
-
-            2:{
-                cellWidth:58
-            },
-
-            3:{
-                cellWidth:15,
-                halign:"right"
-            },
-
-            4:{
-                cellWidth:28,
-                halign:"right"
-            },
-
-            5:{
-                cellWidth:32,
-                halign:"right",
-                fontStyle:"bold"
-            }
-        }
+function validateQuote(){
+    if(!findClient(q("quoteClient").value))throw new Error("Seleziona il cliente.");
+    if(!q("quoteDate").value||!q("quoteValidity").value||!q("quoteValidity").checkValidity())
+        throw new Error("Controlla la data e la validità da 1 a 365 giorni.");
+    if(!quoteItems.length||quoteItems.length>30)throw new Error("Inserisci da 1 a 30 voci.");
+    quoteItems.forEach((v,i)=>{
+        if(!String(v.article||"").trim()||v.price===""||v.price==null||!(Number(v.price)>=0)||!(Number(v.quantity)>0)||
+           ![v.price,v.quantity].every(x=>Number.isFinite(Number(x))&&Number(x)===round2(x)))
+            throw new Error("Voce "+(i+1)+": controlla titolo, prezzo e quantità. Usa al massimo due decimali.");
     });
-
-    y=
-        doc.lastAutoTable
-            .finalY+
-        8;
-
-    if(y>236){
-
-        doc.addPage();
-
-        y=20;
-    }
-
-    doc.setFillColor(
-        ...pale
-    );
-
-    doc.roundedRect(
-        109,
-        y,
-        86,
-        23,
-        2.5,
-        2.5,
-        "F"
-    );
-
-    doc.setTextColor(
-        ...ink
-    );
-
-    doc.setFont(
-        "helvetica",
-        "bold"
-    );
-
-    doc.setFontSize(8.5);
-
-    doc.text(
-        "TOTALE PREVENTIVO",
-        114,
-        y+8
-    );
-
-    doc.setTextColor(
-        ...blue
-    );
-
-    doc.setFontSize(16);
-
-    doc.text(
-        money(
-            quote.total
-        ),
-        190,
-        y+16,
-        {
-            align:"right"
-        }
-    );
-
-    doc.setTextColor(
-        ...ink
-    );
-
-    doc.setFont(
-        "helvetica",
-        "normal"
-    );
-
-    doc.setFontSize(8.5);
-
-    doc.text(
-        `Validità: ${quote.validity_days||30} giorni dalla data di emissione`,
-        left,
-        y+8
-    );
-
-    y+=31;
-
-    if(quote.notes){
-
-        const noteLines=
-            doc.splitTextToSize(
-                quote.notes,
-                180
-            );
-
-        const noteH=
-            12+
-            noteLines.length*
-            4;
-
-        if(
-            y+
-            noteH>
-            263
-        ){
-
-            doc.addPage();
-
-            y=20;
-        }
-
-        doc.setTextColor(
-            ...blue
-        );
-
-        doc.setFont(
-            "helvetica",
-            "bold"
-        );
-
-        doc.setFontSize(8);
-
-        doc.text(
-            "NOTE E CONDIZIONI",
-            left,
-            y
-        );
-
-        doc.setTextColor(
-            ...ink
-        );
-
-        doc.setFont(
-            "helvetica",
-            "normal"
-        );
-
-        doc.setFontSize(8.5);
-
-        doc.text(
-            noteLines,
-            left,
-            y+6,
-            {
-                lineHeightFactor:1.35
-            }
-        );
-
-        y+=noteH;
-    }
-
-    if(y>249){
-
-        doc.addPage();
-
-        y=25;
-    }
-
-    doc.setDrawColor(
-        170,
-        176,
-        182
-    );
-
-    doc.line(
-        125,
-        y+13,
-        195,
-        y+13
-    );
-
-    doc.setTextColor(
-        90,
-        97,
-        105
-    );
-
-    doc.setFontSize(7.5);
-
-    doc.text(
-        "Firma del cliente per accettazione",
-        160,
-        y+18,
-        {
-            align:"center"
-        }
-    );
-
-    const totalPages=
-        doc.getNumberOfPages();
-
-    for(
-        let page=1;
-        page<=totalPages;
-        page++
-    ){
-
-        doc.setPage(page);
-
-        doc.setFillColor(
-            ...navy
-        );
-
-        doc.rect(
-            0,
-            278,
-            pageWidth,
-            19,
-            "F"
-        );
-
-        doc.setTextColor(
-            ...blue
-        );
-
-        doc.setFont(
-            "helvetica",
-            "normal"
-        );
-
-        doc.setFontSize(7);
-
-        doc.text(
-            "IGEA IMPIANTI",
-            left,
-            288
-        );
-
-        doc.setTextColor(
-            255,
-            255,
-            255
-        );
-
-        doc.text(
-            `PREVENTIVO ${quote.quote_number||"-"} - PAGINA ${page} DI ${totalPages}`,
-            right,
-            288,
-            {
-                align:"right"
-            }
-        );
-    }
-
-    const fileName=
-        `${quote.quote_number}-${
-            (
-                client?.name||
-                "cliente"
-            )
-            .replace(
-                /[^a-z0-9]+/gi,
-                "-"
-            )
-        }.pdf`;
-
-    if(
-        options.output===
-        "blob"
-    ){
-
-        return{
-
-            blob:
-                doc.output(
-                    "blob"
-                ),
-
-            fileName
-        };
-    }
-
-    doc.save(
-        fileName
-    );
-
-    return{
-        fileName
+}
+function dueLabel(){
+    const d=q("quoteDate").value,n=q("quoteValidity");
+    q("quoteDue").textContent=d&&n.value&&n.checkValidity()?"Valido fino al "+expiry(d,n.value):"Verifica data e validità";
+}
+function installQuoteTools(){
+    window.resetQuoteForm=resetQuoteForm;
+    window.renderQuotes=renderQuotes;
+    q("quoteDate").oninput=q("quoteValidity").oninput=dueLabel;
+    q("previewQuote").onclick=async function(){
+        this.disabled=true;
+        try{
+            validateQuote();
+            const client=findClient(q("quoteClient").value);
+            const draft=buildAIQuotePreviewData(client);
+            const pdf=await createQuotePDF(draft,client,{output:"blob"});
+            const url=URL.createObjectURL(pdf.blob),dialog=q("quoteProof");
+            q("proofFrame").src=url;
+            q("proofLink").href=url;
+            q("proofAmount").textContent=money(draft.total);
+            dialog.onclose=()=>{
+                q("proofFrame").src="about:blank";q("proofLink").removeAttribute("href");
+                URL.revokeObjectURL(url);
+            };
+            dialog.showModal();
+        }catch(error){alert(error.message);}
+        finally{this.disabled=false;}
     };
+    q("proofBack").onclick=()=>q("quoteProof").close();
+    q("proofSave").onclick=()=>{q("quoteProof").close();window.emitQuote();};
+    q("quotesList").addEventListener("click",event=>{
+        const b=event.target.closest("[data-copy-quote]");
+        if(!b||quoteSaving)return;
+        if((editingQuoteId||q("quoteSubject").value||q("quoteClient").value||quoteItems.some(v=>v.article||v.price!==""||v.description||v.text)||q("quoteNotes").value!==q("quoteNotes").defaultValue)
+            &&!confirm("Sostituire il preventivo in compilazione con una copia? Le modifiche non salvate andranno perse."))return;
+        window.editQuote(b.dataset.copyQuote);
+        editingQuoteId=null;
+        q("quoteDate").value=today();dueLabel();
+        q("quoteHeading").textContent="Nuovo preventivo · Copia";
+        q("cancelQuoteEditButton").textContent="Annulla copia";
+        q("emitQuoteButton").textContent="Emetti e crea PDF";
+        toast("Copia pronta. Verifica cliente, prezzi e condizioni.");
+    });
+    dueLabel();
 }
 
 function resetQuoteForm(){
+    q("quoteHeading").textContent="Nuovo preventivo";
+    q("cancelQuoteEditButton").textContent="Annulla modifica";
 
     editingQuoteId=null;
 
@@ -3384,7 +2469,7 @@ function resetQuoteForm(){
     q("quoteSubject").value="";
 
     q("quoteNotes").value=
-        "Il presente preventivo ha validità di 30 giorni dalla data di emissione. I prezzi indicati sono da intendersi IVA esclusa, salvo diversa indicazione.";
+        "I prezzi indicati sono da intendersi IVA esclusa, salvo diversa indicazione.";
 
     q("emitQuoteButton").textContent=
         "Emetti e crea PDF";
@@ -3393,6 +2478,7 @@ function resetQuoteForm(){
         .classList
         .add("hidden");
 
+    dueLabel();
     quoteItems=[];
 
     addQuoteItem();
@@ -3401,11 +2487,13 @@ function resetQuoteForm(){
 installQuoteStyles();
 
 installQuotePage();
+installQuoteTools();
 
 refreshQuoteClients();
 
 q("quoteDate").value=
     today();
+dueLabel();
 
 addQuoteItem();
 
@@ -3458,6 +2546,7 @@ function revokeAIQuotePreviewUrl(){
 function buildAIQuotePreviewData(client){
 
     const cleanItems = quoteItems.map(item=>({
+            unit:item.unit||"",
 
         article_id:
             item.article_id || null,
@@ -3478,10 +2567,7 @@ function buildAIQuotePreviewData(client){
             round2(item.quantity),
 
         total:
-            round2(
-                (Number(item.price) || 0) *
-                (Number(item.quantity) || 0)
-            )
+            lineAmount(item)
 
     }));
 
@@ -3519,9 +2605,7 @@ function buildAIQuotePreviewData(client){
         quote_date:
             q("quoteDate")?.value || today(),
 
-        subject:
-            q("quoteSubject")?.value?.trim() ||
-            "Preventivo lavori",
+        subject:q("quoteSubject")?.value?.trim()||"",
 
         notes:
             q("quoteNotes")?.value?.trim() || "",
@@ -4250,7 +3334,7 @@ async function(payload = {}){
 
             const defaultNotes =
 
-                "Il presente preventivo ha validità di 30 giorni dalla data di emissione. " +
+                "" +
 
                 "I prezzi indicati sono da intendersi IVA esclusa, salvo diversa indicazione.";
 
@@ -4277,6 +3361,7 @@ async function(payload = {}){
 
         quoteItems =
             preparedItems;
+        dueLabel();
 
 
         renderQuoteItems();

@@ -85,3 +85,29 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline-color:#9bd0ff
  #dashboard .page-heading h1{font-size:23px}
  #dashboard .page-heading .new-appointment{font-size:11px;padding:10px}
 }
+
+#quotes .quote-row{background:#12233a;border:1px solid #2e4666}
+#quotes .quote-row .grid-quote{grid-template-columns:1fr 1.45fr 1fr!important;align-items:end;margin:10px 0}
+#quotes .grid-quote>*{min-width:0}
+#quotes .grid-quote :is(select,input){width:100%;min-width:0;padding:8px;height:46px;font-size:16px}
+#quotes .quote-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+#quotes .quote-actions button{white-space:normal;overflow-wrap:anywhere;min-height:44px}
+#quotes a,#quoteDue{color:#93cdff;font-size:13px;font-weight:600}
+#quoteDue{margin:8px 0 15px}
+#quotes #previewQuote,#quotes #emitQuoteButton{width:100%;margin-top:12px;min-height:48px}
+#quotes #previewQuote{border:1px solid #4880c8;background:#183353;color:#c5e1ff}
+#quoteProof{margin:auto;position:fixed;width:min(94vw,800px);background:#11223b;border:1px solid #345278;border-radius:20px;padding:16px;color:white;max-height:92dvh}
+#quoteProof::backdrop{background:#030b19cd}
+#proofFrame{width:100%;height:55dvh;background:#fff;margin:12px 0;border:none}
+#quoteProof .quote-entry-actions{margin-top:15px;grid-template-columns:1fr 1fr}
+#quoteProof button{min-height:46px}
+#quoteSearch{scroll-margin:130px}
+#quotes .quote-row textarea{min-height:75px}
+#quotes #quoteItems .between{padding-top:12px;border-top:1px solid #2f4663}
+#quotes #quoteItems .between b{color:#9ed3ff}
+@media(max-width:480px){
+ #quotes .quote-row{padding:12px}
+ #quotes .grid-quote label{font-size:11px}
+ #quotes .quote-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #quotes .between{flex-wrap:wrap}
+}

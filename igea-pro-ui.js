@@ -489,7 +489,7 @@ function revealDesktopForms(){if(desktopForms.matches)for(const name of ['client
 revealDesktopForms();desktopForms.addEventListener('change',revealDesktopForms);
 const quoteSection=byId('quotes');
 if(quoteSection){
- const heading=document.createElement('div');heading.className='page-heading';heading.innerHTML='<div><span class="eyebrow">IGEA IMPIANTI PRO / PREVENTIVI</span><h1>Il prossimo sì inizia qui.</h1><p>Preventivi curati, articoli pronti e PDF con la tua firma.</p></div>';quoteSection.prepend(heading);
+ const heading=document.createElement('div');heading.className='page-heading';heading.innerHTML='<div><span class="eyebrow">IGEA IMPIANTI PRO / PREVENTIVI</span><h1>Preventivi</h1><p>Prepara le voci e controlla il PDF prima dell’emissione.</p></div>';quoteSection.prepend(heading);
 }
 if(typeof window.renderDashboard==='function'){
  const originalDashboard=window.renderDashboard;
