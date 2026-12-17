@@ -334,19 +334,91 @@ function safeDate(value){return /^\d{4}-\d{2}-\d{2}$/.test(String(value||''))?ne
 function dateParts(value){const d=safeDate(value);return d?{day:d.getDate(),month:d.toLocaleDateString('it-IT',{month:'short'}).replace('.',''),weekday:d.toLocaleDateString('it-IT',{weekday:'long'})}:{day:'—',month:'',weekday:''};}
 function appointmentNotes(a){const c=findClient(a.client_id);return a.notes||[c?.address,c?.city].filter(Boolean).join(', ')||'Tutti i dettagli nell’agenda';}
 window.renderDashboardAppointments=function(){
- const upcoming=appointments.filter(a=>a.status==='programmato').sort((a,b)=>String(a.date+(a.time||'')).localeCompare(String(b.date+(b.time||'')))).slice(0,5);
+ const upcoming=future().slice(0,5);
  byId('dashboardAppointments').innerHTML=upcoming.length?upcoming.map(a=>{
   const c=findClient(a.client_id),d=dateParts(a.date);
   return '<div class="agenda-entry"><div class="agenda-date"><b>'+d.day+'</b><span>'+escapeHTML(d.month)+'</span></div><div><div class="item-title">'+escapeHTML(c?.name||'Cliente')+'</div><div class="sub">'+escapeHTML((a.time||'').slice(0,5))+(a.time?' · ':'')+escapeHTML(appointmentNotes(a))+'</div></div><button class="agenda-open" data-appointment="'+escapeHTML(a.id)+'" aria-label="Apri appuntamento di '+escapeHTML(c?.name||'cliente')+'">'+icon('chevron')+'</button></div>';
  }).join(''):'<div class="empty">La tua agenda è libera.<br>Aggiungi un appuntamento per iniziare.</div>';
 };
+const desk=byId('desk'), query=byId('deskSearch'), results=byId('deskResults');
+const esc=escapeHTML;
+const address=c=>[c?.address,c?.city].filter(Boolean).join(', ');
+const when=a=>a.date+'T'+(a.time||'23:59').slice(0,5);
+const stamp=()=>today()+'T'+new Date().toTimeString().slice(0,5);
+const planned=()=>appointments.filter(a=>a.status==='programmato'&&a.date).sort((a,b)=>when(a).localeCompare(when(b)));
+const future=()=>{const now=stamp();return planned().filter(a=>when(a)>=now);};
+const overdue=()=>payments.filter(p=>getPaymentStatus(p)==='scaduto').sort((a,b)=>String(a.due_date).localeCompare(String(b.due_date)));
+const label=a=>(a.date===today()?'Oggi':formatDate(a.date))+' · '+(a.time?.slice(0,5)||'Orario da definire');
+const jobName=a=>a.notes||a.description||a.title||'Intervento';
+function contact(c){
+ const tel=String(c?.phone||'').replace(/[^+0-9]/g,'');
+ return (tel?'<a href="tel:'+tel+'">Chiama</a>':'')+(c?.address?'<button data-map="'+esc(c.id)+'">Indicazioni</button>':'');
+}
+function priority(key,name,value){
+ return '<button data-list="'+key+'"><span>'+name+'</span><b>'+esc(value)+'</b>'+icon('chevron')+'</button>';
+}
 window.renderNextAppointment=function(){
- const now=new Date();
- const a=appointments.filter(a=>a.status==='programmato'&&new Date(a.date+'T'+(a.time||'23:59'))>=now).sort((a,b)=>String(a.date+(a.time||'')).localeCompare(String(b.date+(b.time||''))))[0];
- if(!a){byId('nextAppointmentCard').innerHTML='<div class="empty">Nessun appuntamento in arrivo.</div><button class="secondary" style="width:100%" data-new="appointments">'+icon('plus')+' Pianifica il prossimo lavoro</button>';return;}
- const d=dateParts(a.date),c=findClient(a.client_id);
- byId('nextAppointmentCard').innerHTML='<div class="next-date"><strong>'+d.day+'</strong><span>'+escapeHTML(d.month)+' · '+escapeHTML(d.weekday)+'</span><span class="next-time">'+escapeHTML((a.time||'').slice(0,5)||'Da definire')+'</span></div><h3 class="next-client">'+escapeHTML(c?.name||'Cliente')+'</h3><div class="next-note">'+escapeHTML(appointmentNotes(a))+'</div><div class="next-actions"><button class="primary" data-appointment="'+escapeHTML(a.id)+'">Apri appuntamento</button><button class="secondary" data-documents="'+escapeHTML(a.id)+'" aria-label="Documenti appuntamento">Documenti</button></div>';
+ const a=future()[0],c=a&&findClient(a.client_id);
+ byId('nextAppointmentCard').innerHTML=a?
+ '<div class="dispatchHint">PROSSIMO INTERVENTO</div><strong>'+esc(label(a))+'</strong><h2>'+esc(c?.name||'Cliente')+'</h2><p>'+esc(jobName(a))+'</p><small>'+esc(address(c))+'</small><div class="fieldActions"><button data-job-id="'+esc(a.id)+'">Apri lavoro</button>'+contact(c)+'</div>':
+ '<div class="dispatchHint">AGENDA</div><h2>Nessun intervento in arrivo</h2><div class="fieldActions"><button data-new="appointments">Pianifica un intervento</button></div>';
+ const day=today(),all=planned();
+ byId('priorities').innerHTML=priority('day','In agenda oggi',all.filter(x=>x.date===day).length)+priority('old','Impegni passati aperti',all.filter(x=>x.date<day).length)+priority('late','Rate scadute',money(overdue().reduce((n,p)=>n+Number(p.amount||0),0)));
 };
+function result(attr,id,name,desc){
+ return '<button data-'+attr+'="'+esc(id)+'"><span><b>'+esc(name)+'</b><small>'+esc(desc)+'</small></span>'+icon('chevron')+'</button>';
+}
+function workRow(a){
+ return result('job-id',a.id,findClient(a.client_id)?.name||'Cliente',label(a)+' · '+jobName(a));
+}
+const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[\s().+\/-]/g,'');
+let mode='';
+function refreshDesk(){
+ const day=today();
+ let rows=[];
+ if(mode==='find'){
+  const q=normalize(query.value);
+  const fields=c=>[c?.name,c?.phone,c?.email,address(c)];
+  const matches=values=>values.some(v=>v&&normalize(v).includes(q));
+  const people=clients.filter(c=>matches(fields(c))).map(c=>result('history-id',c.id,c.name,['Cliente',c.phone,address(c)].filter(Boolean).join(' · ')));
+  const work=appointments.filter(a=>matches([...fields(findClient(a.client_id)),a.notes,a.title,a.description,a.date,formatDate(a.date)])).sort((a,b)=>when(b).localeCompare(when(a))).map(workRow);
+  rows=people.concat(work);
+ }else if(mode==='late'){
+  rows=overdue().map(p=>{
+   const a=appointments.find(x=>String(x.id)===String(p.appointment_id));
+   const name=(findClient(p.client_id||a?.client_id)?.name||'Cliente')+' · '+money(p.amount);
+   const detail=(p.due_date?formatDate(p.due_date):'Senza data')+' · '+(a?jobName(a):'Rata senza lavoro');
+   return a?result('job-finance',a.id,name,detail):'<p>'+esc(name)+'<br>'+esc(detail)+'</p>';
+  });
+ }else rows=planned().filter(a=>mode==='day'?a.date===day:a.date<day).map(workRow);
+ results.innerHTML=rows.join('')||'<p>'+({find:'Nessun risultato. Prova con un altro nome o numero.',day:'Agenda libera per oggi.',old:'Nessun appuntamento passato ancora aperto.',late:'Nessuna rata scaduta.'})[mode]+'</p>';
+ results.scrollTop=0;
+}
+function showDesk(key){
+ mode=key;
+ byId('deskTitle').textContent={day:'Agenda di oggi',old:'Appuntamenti passati ancora aperti',late:'Rate scadute',find:'Clienti e lavori'}[key];
+ query.value='';
+ query.classList.toggle('hidden',key!=='find');
+ refreshDesk();desk.showModal();
+ if(key==='find')query.focus();
+}
+byId('finder').onclick=()=>showDesk('find');
+byId('deskClose').onclick=()=>desk.close();
+query.oninput=refreshDesk;
+byId('priorities').onclick=e=>{const b=e.target.closest('[data-list]');if(b)showDesk(b.dataset.list);};
+byId('nextAppointmentCard').onclick=e=>{const b=e.target.closest('[data-map]');if(b)openClientMaps(b.dataset.map);};
+results.onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ desk.close();
+ if(b.dataset.historyId)clientHistory(b.dataset.historyId);
+};
+function tick(){
+ if(document.hidden||document.body.dataset.auth!=='ready')return;
+ byId('todayLabel').textContent=new Intl.DateTimeFormat('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date()).toUpperCase();
+ renderNextAppointment();renderDashboardAppointments();
+}
+setInterval(tick,60000);
+document.addEventListener('visibilitychange',tick);
 function renderCashflow(){
  const now=new Date(),months=[];
  for(let offset=5;offset>=0;offset--){
