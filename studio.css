@@ -98,3 +98,17 @@ body[data-auth=ready] .actions button,.studioDialog button,.sPanel button,.sButt
 .sIcon,button svg.sIcon{width:1.08em;height:1.08em;flex:none;vertical-align:-.16em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 html[data-private] body,html[data-private] body *{visibility:hidden!important}
 html[data-private]{background:#09172b}
+
+.studioDialog .dueRow{display:flex;width:100%;text-align:left;align-items:center;justify-content:space-between;gap:12px;padding:14px 4px;border:none;border-bottom:1px solid var(--edge);background:transparent;color:var(--paper);border-radius:0}
+.dueRow span{min-width:0;overflow-wrap:anywhere;white-space:normal}
+.dueRow small,.dueRow strong{display:block;line-height:1.45}
+.dueRow small{font-size:13px;font-weight:550;color:var(--sky);margin-bottom:4px}
+.dueRow strong{font-size:15px;font-weight:650}
+.dueRow i{font:24px/1 system-ui;color:var(--sky)}
+.dueList .sBody>.sButton,.dueDetail .sBody>.sButton{margin-top:12px;width:100%}
+.dueDetail p{white-space:pre-wrap;line-height:1.5}
+.dueDetail [data-exit]{flex:none}
+.dueDetail .sBar h2{overflow-wrap:anywhere}
+.studioDialog .dueRow:is(:hover,:active){background:#1b3658}
+#quotesList .openQuote{background:transparent;border:0;color:var(--sky);text-align:left;padding:5px 0;min-height:44px;font-size:16px;font-weight:700}
+.dueRow:focus-visible,.openQuote:focus-visible,.dueDetail button:focus-visible{outline:2px solid #93d6ff;outline-offset:-2px}

@@ -2168,9 +2168,9 @@ function renderQuotes(){
 
                         <div>
 
-                            <div class="item-title">
-                                ${escapeHTML(item.quote_number)}
-                            </div>
+                            <button type="button" class="openQuote" data-due="quote" data-record="${escapeHTML(item.id)}">
+                                ${escapeHTML(item.quote_number)} ›
+                            </button>
 
                             <div class="sub">
                                 ${escapeHTML(clientName(item.client_id))}
@@ -2484,6 +2484,16 @@ function offerNotes(){
  const notes=q("quoteNotes").value.trim();
  return terms().vat!==""?notes.replace("I prezzi indicati sono da intendersi IVA esclusa, salvo diversa indicazione.","Prezzi unitari IVA esclusa. IVA riportata nel riepilogo."):notes.replace("Prezzi unitari IVA esclusa. IVA riportata nel riepilogo.","I prezzi indicati sono da intendersi IVA esclusa, salvo diversa indicazione.");
 }
+window.quoteBreakdown=quote=>{
+ const items=quote.items||[],t=items[0]?.offer;
+ return {due:expiry(quote.quote_date,quote.validity_days),
+  rows:t?summary(calculate(items.reduce((n,x)=>n+Number(x.total??lineAmount(x)),0),t),t):[]};
+};
+window.canStartQuoteEdit=()=>{
+ if(quoteSaving){alert("Attendi la fine del salvataggio.");return false;}
+ const draft=editingQuoteId||q("quoteSubject").value||q("quoteClient").value||quoteItems.some(v=>v.article||v.price!==""||v.description||v.text)||q("quoteNotes").value!==q("quoteNotes").defaultValue||q("offerOff").value||q("offerAdvance").value||q("offerVat").value||q("quoteValidity").value!=="30"||q("quoteDate").value!==today();
+ return !draft||confirm("Sostituire il preventivo in compilazione? Le modifiche non salvate andranno perse.");
+};
 window.studioQuotes=()=>quotes.map(x=>({...x,state:quoteStatusLabel(getQuoteEffectiveStatus(x))}));
 window.igeaFollowUps=()=>quotes.filter(x=>x.status==="inviato").map(x=>({id:x.id,title:x.quote_number+" · "+clientName(x.client_id),due:expiry(x.quote_date,x.validity_days),expired:getQuoteEffectiveStatus(x)==="scaduto"}));
 

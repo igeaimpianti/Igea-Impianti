@@ -37,7 +37,7 @@ function reminders(){
  for(const p of payments){
    if(getPaymentStatus(p)==="pagato")continue;
    const a=job(p.appointment_id);
-   items.push([p.due_date||"9999",getPaymentStatus(p)==="scaduto"?"Scaduto":"Da incassare",clientName(p.client_id||a?.client_id)+" · "+money(p.amount),a?'data-job-finance="'+esc(a.id)+'"':'data-bills']);
+   items.push([p.due_date||"9999",getPaymentStatus(p)==="scaduto"?"Scaduto":"Da incassare",clientName(p.client_id||a?.client_id)+" · "+money(p.amount),'data-due="payment" data-record="'+esc(p.id)+'"']);
  }
  for(const a of appointments){
   const m=db[a.id]||{},name=clientName(a.client_id);
@@ -49,7 +49,7 @@ function reminders(){
    items.push(["9999","Saldo senza rata",name+" · "+money(f.residual),'data-job-finance="'+esc(a.id)+'"']);
  }
  for(const v of window.igeaFollowUps?.()||[]){
-  items.push([v.due.split("/").reverse().join("-"),v.expired?"Preventivo scaduto":"In attesa di risposta",v.title,'data-follow="'+esc(v.id)+'"']);
+  items.push([v.due.split("/").reverse().join("-"),v.expired?"Preventivo scaduto":"In attesa di risposta",v.title,'data-due="quote" data-record="'+esc(v.id)+'"']);
  }
  el("alertCount").textContent=items.length;
  list.innerHTML=items.sort((a,b)=>a[0].localeCompare(b[0])).map(([d,title,text,attr])=>`<button class="proReminder" ${attr}><small class="${d<=today()?"loss":""}">${esc(title)} ${d==="9999"?"":" · "+esc(formatDate(d))}</small>${esc(text)}</button>`).join("")||"<p>Nessuna scadenza registrata.</p>";
@@ -300,7 +300,7 @@ document.addEventListener("click",e=>{
  if("plan" in t)plan();
  if("scan" in t)scan();
  if("bills" in t)showPage("payments");
- if(t.follow)changeQuoteStatus(t.follow);
+
 });
 })();
 

@@ -38,7 +38,7 @@ async function registerNotificationDevice(){
        Notification.permission !== "granted" || !currentUser) return false;
 
     notificationRegistration =
-        await navigator.serviceWorker.register("./sw.js?v=20261218-5");
+        await navigator.serviceWorker.register("./sw.js?v=20261218-6");
     await navigator.serviceWorker.ready;
 
     let subscription =

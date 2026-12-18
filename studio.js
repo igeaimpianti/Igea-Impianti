@@ -294,7 +294,7 @@ function clientExtras(c){
  box.className="sCustomer";
  box.innerHTML=`<div class="sMetrics">${mini("Lavori",jobs.length)}${mini("Incassato",cash(income))}${mini("Preventivi",quotes.length)}</div>
  <details><summary>Lavori e cantieri · ${jobs.length}</summary>${jobs.map(a=>`<button class="sSlot" data-job-id="${esc(a.id)}"><b>${formatDate(a.date)}</b><span>${esc(jobDisplayTitle(a,c))}</span><i>›</i></button>`).join("")}</details>
- <details><summary>Preventivi · ${quotes.length}</summary>${quotes.map(x=>button(esc(x.quote_number)+" · "+cash(x.total)+" · "+esc(x.state)+" · PDF","quote",x.id)).join("")}</details>
+ <details><summary>Preventivi · ${quotes.length}</summary>${quotes.map(x=>button(esc(x.quote_number)+" · "+cash(x.total)+" · "+esc(x.state)+" ›","quote",x.id)).join("")}</details>
  <details><summary>Documenti · ${docs.length}</summary>${docs.map(x=>button(esc(x.name),"doc",x.id)).join("")}</details>
  <details><summary>Foto e album</summary><div class="sAlbums">Caricamento…</div></details>`;
  $("modalContent").querySelector(".divider").before(box);
@@ -316,13 +316,13 @@ window.clientHistory=id=>{history(id);const c=findClient(id);if(c)clientExtras(c
 function deadlines(){
  const items=[],now=today();
  for(const a of appointments){
-  if(a.status==="programmato"&&a.date>=now)items.push({id:"a"+a.id,date:a.date,title:"Appuntamento · "+clientName(a.client_id),time:a.time,days:1});
+  if(a.status==="programmato"&&a.date>=now)items.push({kind:"appointment",record:a.id,id:"a"+a.id,date:a.date,title:"Appuntamento · "+clientName(a.client_id),time:a.time,days:1});
   const m=jobStore.get(a.id);
-  for(const [k,title] of [["service","Manutenzione"],["warranty","Garanzia"]])if(m[k])items.push({id:k+a.id,date:m[k],title:title+" · "+clientName(a.client_id),days:7});
+  for(const [k,title] of [["service","Manutenzione"],["warranty","Garanzia"]])if(m[k])items.push({kind:k,record:a.id,id:k+a.id,date:m[k],title:title+" · "+clientName(a.client_id),days:7});
  }
- for(const p of payments)if(p.due_date&&getPaymentStatus(p)!=="pagato")items.push({id:"p"+p.id,date:p.due_date,title:"Incasso · "+clientName(p.client_id)+" · "+cash(p.amount),days:0});
- for(const x of window.igeaFollowUps())items.push({id:"q"+x.id,date:x.due.split("/").reverse().join("-"),title:"Preventivo · "+x.title,days:3});
- return items.sort((a,b)=>a.date.localeCompare(b.date));
+ for(const p of payments)if(p.due_date&&getPaymentStatus(p)!=="pagato")items.push({kind:"payment",record:p.id,id:"p"+p.id,date:p.due_date,title:"Incasso · "+clientName(p.client_id)+" · "+cash(p.amount),days:0});
+ for(const x of window.igeaFollowUps())items.push({kind:"quote",record:x.id,id:"q"+x.id,date:x.due.split("/").reverse().join("-"),title:"Preventivo · "+x.title,days:3});
+ return items.sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"").localeCompare(b.time||""));
 }
 function alerts(){
  if(!currentUser||document.hidden||$("deviceLock"))return;
@@ -330,7 +330,7 @@ function alerts(){
  const banner=$("sUrgent");
  banner.hidden=!due.length;
  if(!due.length)return;
- banner.textContent=due.length+" scadenze da controllare · Vedi elenco";
+ banner.textContent=(due.length===1?"1 scadenza":due.length+" scadenze")+" da controllare · Vedi elenco";
  const key="igea.alerts."+currentUser.id;
  if(localStorage.getItem(key)!=="on")return;
  const sent=key+"."+today(),ids=JSON.parse(localStorage.getItem(sent)||"[]");
@@ -363,7 +363,95 @@ $("appointmentsComposer").insertAdjacentHTML("beforebegin",'<section id="sCalend
 $("sCalendar").onclick=e=>{const b=e.target.closest("[data-view],[data-step],[data-date]");if(b)changeDate(b);};
 $("dashboard").querySelector(".dashboard-filter").insertAdjacentHTML("beforebegin",'<section id="sOverview" class="sPanel"></section>');
 $("alerts").insertAdjacentHTML("beforebegin",'<button class="sButton" id="sUrgent" hidden></button>');
-$("sUrgent").onclick=()=>panel("Scadenze da controllare",deadlines().filter(x=>x.date<=shift(today(),x.days)).map(x=>line(x.title,formatDate(x.date)+(x.time?" · "+x.time.slice(0,5):""))).join("")+button("Esporta calendario","ics"));
+function showDeadlines(){
+ const due=deadlines().filter(x=>x.date<=shift(today(),x.days));
+ const rows=due.map(x=>`<button type="button" class="dueRow" data-due="${x.kind}" data-record="${esc(x.record)}">
+ <span><small>${esc(x.title.split(" · ")[0])} · ${esc(formatDate(x.date))}${x.time?" · "+esc(x.time.slice(0,5)):""}</small>
+ <strong>${esc(x.title.split(" · ").slice(1).join(" · "))}</strong></span><i aria-hidden="true">›</i></button>`).join("");
+ const d=panel("Scadenze da controllare",(rows||empty("Nessuna scadenza da controllare."))+button("Esporta calendario","ics"));
+ d.classList.add("dueList");
+}
+function openRecord(kind,id,source){
+ const job=byId(appointments,id),p=byId(payments,id);
+ const quote=kind==="quote"?byId(window.studioQuotes(),id):null;
+ const parent=source.closest("dialog");
+ const actions={},action=(label,key,fn)=>{
+  actions[key]=fn;
+  return `<button type="button" class="sButton" data-detail="${key}">${label}</button>`;
+ };
+ function leave(){
+  d.close();
+  if(parent?.open)parent.close();
+  if(!$("modal").classList.contains("hidden"))closeModal();
+ }
+ const missing=()=>alert("Questa voce non è più disponibile. Aggiorna l’elenco.");
+ let title,body;
+ if(kind==="quote"){
+  if(!quote)return missing();
+  const {rows,due}=window.quoteBreakdown(quote);
+  title=quote.quote_number;
+  const items=(quote.items||[]).map(x=>`<div class="sEntry"><b>${esc(x.article||"Lavorazione")}</b>
+  ${[x.description,x.text].filter(Boolean).map(s=>`<p>${esc(s)}</p>`).join("")}
+  ${line([Number(x.quantity).toLocaleString("it-IT"),x.unit].filter(Boolean).join(" ")+" × "+cash(x.price),cash(x.total??round(x.price*x.quantity)))}</div>`).join("");
+  body=`<div class="sHero"><small>${esc(quote.state)}</small><h3>${esc(clientName(quote.client_id))}</h3>
+   <p>${esc(quote.subject||"")}</p>${line("Emesso il",formatDate(quote.quote_date))}${line("Scadenza",due)}${line("Totale",cash(quote.total))}</div>
+   <div class="sPair">${action("Apri PDF","pdf",()=>downloadQuotePDF(id))}
+   ${action("Modifica","edit",()=>{
+    if(!window.canStartQuoteEdit())return;
+    leave();showPage("quotes");editQuote(id);$("quoteHeading").scrollIntoView({block:"start"});
+   })}
+   ${action("Cambia stato","status",()=>{leave();changeQuoteStatus(id);})}
+   ${action("WhatsApp","share",()=>shareQuoteWhatsApp(id))}</div>
+   <h3>Voci del preventivo</h3>${items||empty("Nessuna voce registrata.")}
+   ${rows.map(([k,v])=>line(k,cash(v))).join("")}${line("Totale preventivo",cash(quote.total))}
+   ${quote.notes?"<h3>Note e condizioni</h3><p>"+esc(quote.notes)+"</p>":""}`;
+ }else if(kind==="payment"){
+  if(!p)return missing();
+  const a=byId(appointments,p.appointment_id);
+  title="Incasso";
+  body=`<div class="sHero"><small>${esc(paymentStatusLabel(p))}</small><h3>${esc(clientName(p.client_id||a?.client_id))}</h3>
+  <p>${esc(a?jobDisplayTitle(a,findClient(a.client_id)):p.description||"")}</p>
+  ${line("Scadenza",p.due_date?formatDate(p.due_date):"—")}${line("Importo",cash(p.amount))}</div>
+  ${getPaymentStatus(p)==="pagato"?"":action("Registra incasso","paid",async()=>{
+    const live=byId(payments,id);
+    if(!live||getPaymentStatus(live)==="pagato"||Number(live.amount)!==Number(p.amount))return missing();
+    if(!confirm("Confermi di aver incassato "+cash(p.amount)+" oggi?"))return;
+    await markPaymentPaid(live.id);
+    if(getPaymentStatus(byId(payments,id))==="pagato"){leave();if(parent?.classList.contains("dueList"))showDeadlines();}
+  })}
+  ${a?action("Pagamenti del lavoro","finance",()=>{leave();openJobFinance(a.id);}):""}`;
+ }else{
+  if(!job)return missing();
+  const dateField={service:"serviceDue",warranty:"warrantyDue"}[kind];
+  title=dateField?(kind==="service"?"Manutenzione":"Fine garanzia"):"Appuntamento";
+  const c=findClient(job.client_id);
+  body=`<div class="sHero"><h3>${esc(clientName(job.client_id))}</h3><p>${esc(jobDisplayTitle(job,c))}</p>
+  ${line(title,formatDate(dateField?jobStore.get(job.id)[kind]:job.date)+(!dateField&&job.time?" · "+job.time.slice(0,5):""))}
+  ${c?.address?line("Indirizzo",[c.address,c.city].filter(Boolean).join(", ")):""}</div>
+  ${action(dateField?"Gestisci scadenza":"Scheda lavoro","job",()=>{
+    leave();window.studioOpenJob(id);
+    if(dateField){const field=$(dateField);field.closest("details")?.setAttribute("open","");field.focus();field.scrollIntoView({block:"center"});}
+  })}
+  ${!dateField&&job.status==="programmato"?action("Modifica appuntamento","change",()=>{leave();editProgrammedAppointment(id);}):""}`;
+ }
+ const d=panel(title,body);
+ d.classList.add("dueDetail");
+ d.setAttribute("aria-label",title);
+ if(parent?.classList.contains("dueList")){
+  const back=d.querySelector("[data-exit]");
+  back.textContent="‹ Scadenze";back.setAttribute("aria-label","Torna alle scadenze");
+ }
+ d.onclick=async e=>{
+  const b=e.target.closest("[data-detail]");if(!b)return;
+  b.disabled=true;
+  try{await actions[b.dataset.detail]();}catch(err){alert(err.message);}finally{b.disabled=false;}
+ };
+}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("[data-due]");
+ if(b)openRecord(b.dataset.due,b.dataset.record,b);
+});
+$("sUrgent").onclick=showDeadlines;
 $("settings").querySelector(".page-heading").insertAdjacentHTML("afterend",`<section class="sPanel"><h2>Protezione e sincronizzazione</h2><p class="sMuted">Blocco locale all’apertura e dopo un minuto in secondo piano. Il dispositivo può richiedere biometria o codice.</p>
  <div id="sLock"></div><h3>Cantieri</h3><p class="sMuted" data-sync-status>${esc(jobStore.status())}</p>${button("Sincronizza ora","sync")}
  <h3>Promemoria</h3><p class="sMuted">Avvisi di incasso alla scadenza, preventivi tre giorni prima, manutenzioni e garanzie sette giorni prima. Il controllo avviene con l’app aperta. Per gli avvisi a app chiusa importa le scadenze nel tuo calendario. Ripeti l’esportazione dopo le modifiche.</p>
@@ -382,7 +470,7 @@ document.addEventListener("click",async e=>{
      if(!confirm("Sostituire la bozza dell’appuntamento?"))return;
     }
     resetAppointmentForm();pendingWorkTaskId=null;$("appointmentDate").value=id;$("appointmentsComposer").open=true;$("appointmentClient").focus();$("appointmentsComposer").scrollIntoView();break;
-   case "quote":await downloadQuotePDF(id);break;
+   case "quote":openRecord("quote",id,b);break;
    case "doc":await openStoredDocument(id);break;
    case "album":closeModal();galleryAlbum=id;showPage("gallery");$("galleryPanel").classList.remove("hidden");await galleryRender();break;
    case "sync":b.disabled=true;await jobStore.sync();break;
@@ -396,7 +484,7 @@ document.addEventListener("click",async e=>{
     else{
      localStorage.setItem(key,"on");
      if(window.Notification&&navigator.serviceWorker){
-      if(await Notification.requestPermission()==="granted")await navigator.serviceWorker.register("./sw.js?v=20261218-5");
+      if(await Notification.requestPermission()==="granted")await navigator.serviceWorker.register("./sw.js?v=20261218-6");
       else notify("Permesso negato. Consulta gli avvisi nella Panoramica.");
      }else notify("Notifiche non disponibili qui. Usa il calendario.");
     }

@@ -1,6 +1,6 @@
 /* Cache application files only. Supabase records, credentials and documents are never cached. */
-const SHELL_CACHE = "igea-pro-shell-20261218-5";
-const SHELL_FILES = ["./studio.css?v=5","./device.js?v=5","./sync.js?v=5","./studio.js?v=5","./assets/album-zip.js?v=1","./pro.js?v=20261218-5","./pro.css?v=4","./", "./index.html", "./manifest.json?v=pro-1", "./assets/igea-mark.svg", "./icon.png", "./assets/components.css?v=pro-1", "./igea-pro.css?v=20261109-11", "./igea-refined.css?v=20261217-2", "./igea-jobs.css?v=20261109-2", "./app.js?v=20261218-5", "./preventivi.js?v=20261218-5", "./igea-pro-ui.js?v=20261217-2", "./igea-jobs.js?v=20261218-5", "./igea-gallery.js?v=20261218-5", "./assets/igea-logo-white.svg?v=1"];
+const SHELL_CACHE = "igea-pro-shell-20261218-6";
+const SHELL_FILES = ["./studio.css?v=6","./device.js?v=5","./sync.js?v=5","./studio.js?v=6","./assets/album-zip.js?v=1","./pro.js?v=20261218-6","./pro.css?v=4","./", "./index.html", "./manifest.json?v=pro-1", "./assets/igea-mark.svg", "./icon.png", "./assets/components.css?v=pro-1", "./igea-pro.css?v=20261109-11", "./igea-refined.css?v=20261217-2", "./igea-jobs.css?v=20261109-2", "./app.js?v=20261218-6", "./preventivi.js?v=20261218-6", "./igea-pro-ui.js?v=20261217-2", "./igea-jobs.js?v=20261218-6", "./igea-gallery.js?v=20261218-6", "./assets/igea-logo-white.svg?v=1"];
 self.addEventListener("install", event => {
     event.waitUntil(caches.open(SHELL_CACHE).then(cache => cache.addAll(SHELL_FILES)));
     self.skipWaiting();
