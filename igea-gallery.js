@@ -357,6 +357,97 @@ async function galleryOpenJobAlbum(appointmentId){
 function galleryIsRaw(name){
  return /\.(dng|raw|cr2|nef|arw)$/i.test(name||"");
 }
+function galleryGestures(viewer){
+ const stage=viewer.querySelector(".gallery-viewer-stage"),img=stage.querySelector("img");
+ img.draggable=false;
+ const reset=document.createElement("button");
+ reset.type="button";reset.className="gallery-zoom-reset";reset.hidden=true;
+ reset.setAttribute("aria-label","Ripristina dimensioni della foto");
+ viewer.append(reset);
+ const pointers=new Map();
+ let scale=1,x=0,y=0,start=null,pinch=null,lastTap=null,box=null;
+ const clamp=(n,max)=>Math.max(-max,Math.min(max,n));
+ const ready=()=>img.style.display!=="none"&&img.complete&&img.naturalWidth>0;
+ function render(z,tx,ty){
+  scale=Math.max(1,Math.min(6,z));
+  const fit=Math.min(box.width/(img.naturalWidth||1),box.height/(img.naturalHeight||1));
+  x=clamp(tx,Math.max(0,(img.naturalWidth*fit*scale-box.width)/2));
+  y=clamp(ty,Math.max(0,(img.naturalHeight*fit*scale-box.height)/2));
+  img.style.transform=scale===1?"none":`translate3d(${x}px,${y}px,0) scale(${scale})`;
+  reset.hidden=scale===1;
+  if(!reset.hidden)reset.textContent=scale.toLocaleString("it-IT",{maximumFractionDigits:1})+"× · Ripristina";
+ }
+ function clear(){
+  pointers.clear();start=pinch=lastTap=null;scale=1;x=y=0;
+  img.style.transform="none";reset.hidden=true;
+ }
+ reset.onclick=clear;
+ function point(e){return {x:e.clientX-box.left-box.width/2,y:e.clientY-box.top-box.height/2};}
+ function pair(){
+  const [a,b]=pointers.values();
+  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+ }
+ function down(e){
+  if(e.button!==0||pointers.size>=2)return;
+  galleryHideMenu();
+  if(!pointers.size)box=stage.getBoundingClientRect();
+  const p=point(e);pointers.set(e.pointerId,p);
+  stage.setPointerCapture(e.pointerId);
+  if(pointers.size===1){
+   start={...p,tx:x,ty:y,time:e.timeStamp,moved:false,swipe:scale===1};
+  }else{
+   start=lastTap=null;
+   pinch={...pair(),tx:x,ty:y,z:scale};
+  }
+ }
+ function move(e){
+  if(!pointers.has(e.pointerId))return;
+  const p=point(e);pointers.set(e.pointerId,p);
+  if(pinch&&ready()){
+   const mid=pair(),z=Math.max(1,Math.min(6,pinch.z*mid.d/pinch.d));
+   // Keep the original point on the photo under the moving midpoint.
+   render(z,mid.x-(pinch.x-pinch.tx)*z/pinch.z,mid.y-(pinch.y-pinch.ty)*z/pinch.z);
+  }else if(start){
+   const dx=p.x-start.x,dy=p.y-start.y;
+   if(Math.hypot(dx,dy)>9)start.moved=true;
+   if(scale>1)render(scale,start.tx+dx,start.ty+dy);
+  }
+ }
+ function end(e){
+  if(!pointers.delete(e.pointerId))return;
+  if(pointers.size){
+   // The finger left after a pinch may pan, but must never trigger a swipe.
+   pinch=null;
+   start={...pointers.values().next().value,tx:x,ty:y,moved:true,swipe:false};
+   return;
+  }
+  const first=start;start=pinch=null;
+  if(!first||e.type!=="pointerup"){lastTap=null;return;}
+  const p=point(e),dx=p.x-first.x,dy=p.y-first.y;
+  if(first.swipe&&Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.3){
+   lastTap=null;galleryMoveViewer(dx<0?1:-1);return;
+  }
+  if(first.moved||Math.hypot(dx,dy)>10||e.timeStamp-first.time>300||!ready()){
+   lastTap=null;if(scale<1.04)clear();return;
+  }
+  if(lastTap&&e.timeStamp-lastTap.time<330&&Math.hypot(p.x-lastTap.x,p.y-lastTap.y)<32){
+   lastTap=null;
+   if(scale>1)clear();else render(2.5,-1.5*p.x,-1.5*p.y);
+  }else lastTap={...p,time:e.timeStamp};
+ }
+ stage.addEventListener("pointerdown",down);
+ stage.addEventListener("pointermove",move);
+ for(const type of ["pointerup","pointercancel","lostpointercapture"])stage.addEventListener(type,end);
+ for(const type of ["gesturestart","gesturechange","gestureend"])stage.addEventListener(type,e=>e.preventDefault(),{passive:false});
+ new ResizeObserver(()=>{
+  if(!box||!viewer.offsetWidth)return;
+  const r=stage.getBoundingClientRect();
+  if(r.width!==box.width||r.height!==box.height)clear();
+ }).observe(stage);
+ return clear;
+}
+
+
 function galleryShowViewer(items,index){
  galleryViewerItems=items.slice();galleryViewerIndex=index;
  let viewer=ge("galleryViewer");
@@ -370,15 +461,14 @@ function galleryShowViewer(items,index){
   viewer.querySelector(".gallery-menu-delete").onclick=()=>{galleryHideMenu();galleryDeleteCurrent();};
   viewer.querySelector(".gallery-viewer-prev").onclick=()=>galleryMoveViewer(-1);
   viewer.querySelector(".gallery-viewer-next").onclick=()=>galleryMoveViewer(1);
-  let touchX=null;
-  viewer.addEventListener("touchstart",e=>{if(e.touches.length===1)touchX=e.touches[0].clientX;else touchX=null;},{passive:true});
-  viewer.addEventListener("touchend",e=>{if(touchX===null||!e.changedTouches.length)return;const delta=e.changedTouches[0].clientX-touchX;touchX=null;if(Math.abs(delta)>55)galleryMoveViewer(delta<0?1:-1);},{passive:true});
+  viewer.resetZoom=galleryGestures(viewer);
  }
  galleryHideMenu();viewer.style.display="flex";document.body.style.overflow="hidden";
  galleryUpdateViewer();
 }
 function galleryUpdateViewer(){
  const viewer=ge("galleryViewer");if(!viewer||!galleryViewerItems.length)return;
+ viewer.resetZoom();
  const item=galleryViewerItems[galleryViewerIndex],img=viewer.querySelector("img");
  img.style.display=item.raw?"none":"block";if(!item.raw)img.src=item.url;img.alt=item.name||"Foto";let rawNote=viewer.querySelector(".gallery-raw-note");if(!rawNote){rawNote=document.createElement("div");rawNote.className="gallery-raw-note";viewer.querySelector(".gallery-viewer-stage").append(rawNote);}rawNote.style.display=item.raw?"block":"none";rawNote.textContent=item.raw?"Foto RAW. Apri il menu ⋮ per scaricare il file.":"";
  viewer.querySelector(".gallery-viewer-count").textContent=(galleryViewerIndex+1)+" / "+galleryViewerItems.length;
@@ -414,7 +504,7 @@ async function galleryDeleteCurrent(){
 }
 function galleryCloseViewer(){
  galleryHideMenu();
- const viewer=ge("galleryViewer");if(viewer)viewer.style.display="none";
+ const viewer=ge("galleryViewer");if(viewer){viewer.resetZoom();viewer.style.display="none";}
  document.body.style.overflow="";
 }
 
@@ -567,6 +657,11 @@ function galleryForJob(appointmentId){
  transform:translateX(-50%);
  background:transparent!important;
 }
+#galleryViewer .gallery-viewer-stage{inset:0!important;height:auto!important;width:auto!important;touch-action:none;overscroll-behavior:contain}
+#galleryViewer .gallery-viewer-stage img{touch-action:none!important;transform-origin:center center;pointer-events:none;-webkit-touch-callout:none}
+#galleryViewer .gallery-viewer-count{pointer-events:none}
+#galleryViewer .gallery-zoom-reset{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 18px);left:50%;transform:translateX(-50%);z-index:5;min-height:44px;background:#0b1528dd;color:white;border:1px solid #ffffff44;border-radius:24px;padding:10px 18px;font-size:14px;white-space:nowrap}
+#galleryViewer .gallery-zoom-reset[hidden]{display:none!important}
 #galleryViewer .gallery-viewer-menu {top:calc(env(safe-area-inset-top) + 60px)!important}
 @media(min-width:760px) {
  #galleryContent .gallery-album-list {grid-template-columns:repeat(3,minmax(0,1fr))}
