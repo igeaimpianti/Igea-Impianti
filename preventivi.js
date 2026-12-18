@@ -143,7 +143,7 @@ function installQuotePage(){
 
             <input
                 id="quoteSearch"
-                placeholder="🔎 Cerca cliente o numero..."
+                placeholder="Cerca cliente o numero..."
                 oninput="renderQuotes()">
 
             <div id="quotesList"></div>
@@ -187,7 +187,7 @@ function installQuotePage(){
 
                 <input
                     id="articleSearch"
-                    placeholder="🔎 Cerca articolo..."
+                    placeholder="Cerca articolo..."
                     oninput="window.renderArticles(this.value)">
 
                 <div id="articlesList"></div>
@@ -207,7 +207,7 @@ function installQuotePage(){
 
     button.onclick=()=>showPage("quotes");
 
-    button.innerHTML="<span>🧾</span>Preventivi";
+    button.innerHTML=`<span><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5"/></svg> </span>Preventivi`;
 
     nav.insertBefore(button,q("navExpenses"));
 }
@@ -2218,7 +2218,7 @@ function renderQuotes(){
                         <button
                             class="success"
                             onclick="shareQuoteWhatsApp('${item.id}')">
-                            🟢 WhatsApp
+                            WhatsApp
                         </button>
 
                         <button
@@ -2234,7 +2234,7 @@ function renderQuotes(){
                                 <button
                                     class="primary"
                                     onclick="createAppointmentFromQuote('${item.id}')">
-                                    📅 Appuntamento
+                                    <svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v16H3zM7 3v5m10-5v5M3 10h18m-13 5h3"/></svg> Appuntamento
                                 </button>
                             `
 
@@ -2484,6 +2484,7 @@ function offerNotes(){
  const notes=q("quoteNotes").value.trim();
  return terms().vat!==""?notes.replace("I prezzi indicati sono da intendersi IVA esclusa, salvo diversa indicazione.","Prezzi unitari IVA esclusa. IVA riportata nel riepilogo."):notes.replace("Prezzi unitari IVA esclusa. IVA riportata nel riepilogo.","I prezzi indicati sono da intendersi IVA esclusa, salvo diversa indicazione.");
 }
+window.studioQuotes=()=>quotes.map(x=>({...x,state:quoteStatusLabel(getQuoteEffectiveStatus(x))}));
 window.igeaFollowUps=()=>quotes.filter(x=>x.status==="inviato").map(x=>({id:x.id,title:x.quote_number+" · "+clientName(x.client_id),due:expiry(x.quote_date,x.validity_days),expired:getQuoteEffectiveStatus(x)==="scaduto"}));
 
 
@@ -2753,7 +2754,7 @@ async function showAIQuotePDFPreview(client){
     modalContent.innerHTML = `
 
         <h2>
-            🧾 Anteprima preventivo
+            <svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5"/></svg> Anteprima preventivo
         </h2>
 
 

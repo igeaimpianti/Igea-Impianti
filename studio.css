@@ -1,0 +1,100 @@
+/* IGEA Impianti — strumenti operativi */
+:root{--surface:#102039;--edge:#2b4668;--sky:#a5d4ff;--paper:#f0f6ff;--quiet:#afc5dd}
+body[data-auth=ready]{background:radial-gradient(ellipse at 80% 0%,#152e53 0,transparent 52vh),#091322;color:var(--paper);font-variant-numeric:tabular-nums}
+body[data-auth=ready] header{background:#0b1729f5;backdrop-filter:blur(16px)}
+body[data-auth=ready] .mobile-nav{background:#0b1729f5;border-top:1px solid #264160;backdrop-filter:blur(16px)}
+body[data-auth=ready] .mobile-nav button.active{color:#8fcbff;background:#183353}
+body[data-auth=ready] .page-heading h1{letter-spacing:-.04em;font-size:clamp(26px,4vw,39px);line-height:1.12}
+body[data-auth=ready] .page-heading p{color:var(--quiet);line-height:1.45}
+body[data-auth=ready] .card,body[data-auth=ready] .igea-job-card,.sPanel,.studioDialog{background:linear-gradient(140deg,#152b47,#0f1c31 80%);border:1px solid var(--edge);border-radius:20px;box-shadow:0 12px 30px #03081722;color:var(--paper)}
+body[data-auth=ready] .item,body[data-auth=ready] .modalbox{background:#102039;border-color:#2b4668}
+body[data-auth=ready] .primary,.studioDialog .primary{background:linear-gradient(120deg,#1d77db,#1754b8);border:1px solid #488deb;min-height:44px}
+body[data-auth=ready] .actions button,.studioDialog button,.sPanel button,.sButton,#deviceLock button,.sPhotoTools button{min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+.sPanel,.sHero{padding:18px;margin:0 0 18px;min-width:0}
+.sBar,.sLine{display:flex;align-items:center;justify-content:space-between;gap:10px;overflow-wrap:anywhere}
+.sBar>*{min-width:0}
+.sLine{padding:11px 0;border-bottom:1px solid #36557380;font-size:14px}
+.sLine b{font-variant-numeric:tabular-nums;text-align:right;flex-shrink:0;max-width:48%}
+.sButton,.sPanel .sButton,.studioDialog .sButton,.sCustomer .sButton,.sPhotoTools .sButton,.sProgress .sButton,#sUrgent{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;background:#1d385a;color:#d9ecff;border:1px solid #365a83;padding:9px 13px;font-size:13px;width:auto;font-weight:650}
+.sButton:disabled{opacity:.42}
+#sUrgent{width:100%;margin-bottom:5px;color:#ffda99;background:#3c3023;border-color:#735331}
+#sUrgent[hidden],.studioDialog [hidden]{display:none}
+.sPanel p,.sMuted,.studioDialog p,.sPanel>small,.sHero>small,.studioDialog small,.sSlot small{color:var(--quiet);font-size:13px;line-height:1.42;overflow-wrap:anywhere}
+.sPanel>small,.sHero>small,.studioDialog small,.sSlot small{display:block;font-size:12px;margin:6px 0}
+.sAmount{font-weight:730;font-size:clamp(28px,5vw,39px);letter-spacing:-.045em;line-height:1.3;margin:10px 0 2px}
+.sLabel{font-size:11px;color:var(--sky);letter-spacing:.08em;font-weight:700}
+.sMetrics,.sPair,.sDays{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;min-width:0;margin:13px 0}
+.sPair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sMetrics>div{background:#09172988;border:1px solid #34506f99;border-radius:12px;min-width:0;padding:12px 9px}
+.sMetrics small,.sMetrics b{display:block;color:var(--quiet);font-size:11px;line-height:1.5;margin:0}
+.sMetrics b{color:#fff;font-size:clamp(12px,2.9vw,16px);overflow-wrap:anywhere;margin-top:3px;letter-spacing:-.02em}
+#sOverview{background:linear-gradient(121deg,#183b62,#0d213b)}
+#sOverview .sMetrics>div:first-child b{color:#67e1c4}
+#sOverview .sMetrics>div:nth-child(2) b{color:#ffadb6}
+#sCalendar{margin-top:16px}
+#sCalendar .sViews{display:flex;gap:3px;background:#09172a;border-radius:12px;padding:3px}
+#sCalendar button:not(.sSlot):not(.sButton){background:transparent;color:#bfd6f0;font-size:13px;border:0;border-radius:10px;padding:7px 10px;width:auto}
+#sCalendar button[aria-pressed=true]:not(.sSlot){color:#fff;background:#245c9e}
+.sDateNav{margin:8px 0;text-transform:capitalize}
+#sCalendar .sDateNav button[data-step]{font-size:26px;min-width:42px}
+.sDays{grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;align-items:center;margin-bottom:16px}
+.sDays small{font-weight:650;color:#95b9de;font-size:12px}
+#sCalendar .sDays button[data-date]{display:grid;justify-items:center;align-content:center;padding:3px 0;gap:1px;font-size:14px;font-weight:600;min-height:46px}
+.sDays i{height:13px;color:#7fe4cf;font-size:10px;font-style:normal}
+.sDays .dim{opacity:.48}
+.sDays .isToday{box-shadow:inset 0 0 0 1px #74b6ff}
+.sPanel .sSlot,.sCustomer .sSlot{width:100%;text-align:left;display:flex;align-items:center;gap:11px;background:#0d1b32;border:1px solid #294666;color:white;margin-top:8px;border-radius:13px;padding:11px 12px;font-size:14px}
+.sSlot b{font-size:12px;color:#96cdff;max-width:31%}
+.sSlot span{flex:1;min-width:0}
+.sSlot small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 0}
+.sSlot i{font-style:normal;font-size:18px}
+.sProgress{margin:12px 0}
+.sProgress b{color:#aacff4;font-size:13px}
+.sProgress progress{accent-color:#58d4bd;width:100%;height:9px;margin:7px 0}
+.sCustomer details{padding:12px 0;border-bottom:1px solid var(--edge)}
+.sCustomer summary{cursor:pointer;color:#cee4ff;font-size:14px;font-weight:650;padding:7px 0}
+.sCustomer .sButton{margin-top:7px;width:100%;text-align:left;justify-content:flex-start}
+.studioDialog{padding:0;position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(94vw,630px);max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+.studioDialog::backdrop{background:#040b17cc;backdrop-filter:blur(4px)}
+.studioDialog>.sBar{position:sticky;top:0;padding:13px 18px;z-index:3;background:#132844;border-bottom:1px solid var(--edge)}
+.studioDialog h2{font-size:19px;letter-spacing:-.035em;margin:0}
+.studioDialog h3,.sPanel h3{margin:18px 0 8px;font-size:17px}
+.sBody{padding:15px 18px 24px;min-width:0;overflow-wrap:anywhere}
+.sHero,.sEntry{background:#132d50;border:1px solid #2e5480;border-radius:15px;margin-bottom:15px;padding:14px}
+.sEntry{background:#0b1930;margin:10px 0}
+.sHero h3{font-size:23px;margin:5px 0}
+.studioDialog label{display:block;color:#b5cfe8;font-size:13px;min-width:0;margin:8px 0;line-height:1.45}
+.studioDialog input,.studioDialog select,.studioDialog textarea{box-sizing:border-box;min-width:0;width:100%;font-size:16px;min-height:46px;padding:10px 8px;border:1px solid #3b577a;background:#09182b;color:#eff8ff;border-radius:12px;color-scheme:dark;accent-color:#469afa}
+.studioDialog input[type=range]{padding:0}
+.sSave{position:sticky;bottom:0;background:#0b1c34;padding:10px;border-radius:14px;text-align:center;z-index:2}
+.sSave button,#sDownload{width:100%}
+.sPictures img{width:100%;border-radius:13px;margin:7px 0}
+.sPhotoTools{margin:12px 0;position:sticky;top:calc(70px + env(safe-area-inset-top));z-index:20;background:#0d1c30;border-radius:14px;padding:7px}
+.sPhotoTools>.sButton{width:100%}
+#galleryGrid.sPicking .gallery-tile:after{content:attr(data-num);position:absolute;top:6px;right:6px;pointer-events:none;width:24px;height:24px;display:grid;place-items:center;border:2px solid white;color:white;background:#071e3590;border-radius:50%;font-weight:700}
+#galleryGrid.sPicking .gallery-tile.sChosen:after{background:#126fe4}
+#galleryGrid.sPicking .gallery-tile.sChosen{outline:3px solid #58afff;outline-offset:-3px}
+.sCompare{position:relative;aspect-ratio:4/5;max-height:57dvh;margin:auto;background:#061125}
+.sCompare img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.sCompare img:nth-child(2){clip-path:inset(0 calc(100% - var(--split,50%)) 0 0);background:#061125}
+.sCompare i{position:absolute;top:0;bottom:0;width:2px;background:white;left:var(--split,50%)}
+#deviceLock{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;background:#081428;color:#fff;border:0;margin:0}
+#deviceLock[open]{display:grid;place-items:center;text-align:center}
+#deviceLock::backdrop{background:#081428}
+#deviceLock button{display:block;width:100%;margin:12px 0}
+@media(max-width:520px){
+ .studioDialog{margin:auto 0 0;width:100%;max-width:100%;max-height:92dvh;border-radius:23px 23px 0 0}
+ .sBody{padding:14px 14px max(16px,env(safe-area-inset-bottom))}
+ .sPanel{padding:14px}
+ #sCalendar .sViews button[data-view]{font-size:12px;padding:5px 8px}
+ .sPanel>.sBar>.sButton{padding:8px 10px;font-size:12px}
+ .sMetrics>div{padding:10px 6px}
+ .sHero .sMetrics{grid-template-columns:1fr 1fr}
+ .sHero .sMetrics>div:last-child{grid-column:1/-1}
+}
+@media(max-width:360px){#sCalendar .sViews button[data-view]{font-size:11px;padding:4px 5px}.sMetrics{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:no-preference){.studioDialog[open]{animation:proEnter .18s ease-out}}
+
+.sIcon,button svg.sIcon{width:1.08em;height:1.08em;flex:none;vertical-align:-.16em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+html[data-private] body,html[data-private] body *{visibility:hidden!important}
+html[data-private]{background:#09172b}

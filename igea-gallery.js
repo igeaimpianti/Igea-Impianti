@@ -76,6 +76,7 @@ async function galleryRender(){
  img.onclick=()=>galleryShowViewer(viewable,photoIndex);img.tabIndex=0;img.setAttribute("role","button");img.setAttribute("aria-label","Apri "+(p.name||"foto"));img.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();galleryShowViewer(viewable,photoIndex);}};if(raw)box.querySelector(".gallery-raw-label").onclick=()=>galleryShowViewer(viewable,photoIndex);
  box.append(img);grid.append(box);
  }
+ if(live()&&viewable.length)window.studioGallery(album,viewable,grid);
 }
 // Private previews live only in this tab. Keys are immutable object paths.
 const galleryThumbs=new Map(),galleryLinks=new Map();
@@ -167,6 +168,10 @@ async function galleryPreview(url,signal){
  }finally{URL.revokeObjectURL(objectURL);}
 }
 function galleryWatchCovers(root,albums,live){
+ function cover(a){
+  const path=jobStore.get("cover-"+a.id).path;
+  return path&&path.startsWith(currentUser?.id+"/gallery/")?{storage_path:path,name:"cover.jpg"}:a.covers?.find(p=>!galleryIsRaw(p.name));
+ }
  const index=new Map(albums.map(a=>[String(a.id),a]));
  const controller=new AbortController(),pending=new Set();
  const signal=controller.signal;
@@ -188,7 +193,7 @@ function galleryWatchCovers(root,albums,live){
    if(result.error||!visible(card))return;
    photos=album.covers=result.data||[];setCount(card,result.count);
   }
-  const photo=photos.find(p=>!galleryIsRaw(p.name));
+  const photo=cover(album);
   if(!photo||cached(card,photo)){observer?.unobserve(card);return;}
   const path=photo.storage_path;
   if(galleryResize!==false&&visible(card)){
@@ -247,7 +252,7 @@ function galleryWatchCovers(root,albums,live){
  const cards=[...root.querySelectorAll("[data-album]")];
  for(const card of cards){
   const album=index.get(card.dataset.album);
-  const photo=album.covers?.find(p=>!galleryIsRaw(p.name));
+  const photo=cover(album);
   setCount(card,album.stats?.[0]?.count);
   galleryBindAlbum(card,album);
   if(cached(card,photo)||Array.isArray(album.covers)&&!photo)continue;
@@ -658,6 +663,7 @@ async function galleryDeleteCurrent(){
  if(!confirm("Vuoi eliminare definitivamente questa fotografia? Questa operazione non può essere annullata."))return;
  const result=await supabaseClient.from("gallery_photos").delete().eq("id",item.id);
  if(result.error){toast("Eliminazione non riuscita: "+result.error.message);return;}
+ if(jobStore.get("cover-"+galleryAlbum).path===item.storagePath)jobStore.write("cover-"+galleryAlbum,{path:null});
  galleryThumbs.delete(item.storagePath);galleryLinks.delete(item.storagePath);
  const storage=await supabaseClient.storage.from("job-documents").remove([item.storagePath]);
  if(storage.error)toast("Foto rimossa dall’album, ma eliminazione del file non riuscita: "+storage.error.message);
@@ -704,7 +710,7 @@ async function galleryOptimize(file){
 }
 async function galleryUpload(files,albumId,appointmentId,onProgress){
  if(!currentUser)throw Error("Accesso richiesto");
- let done=0;const errors=[];const allFiles=Array.from(files||[]);let processed=0;
+ let done=0;const errors=[],uploaded=[];const allFiles=Array.from(files||[]);let processed=0;
  const queue=allFiles.slice();
  const uploadOne=async(file)=>{
   if(!file.type.startsWith("image/")&&!/\.(dng|raw|cr2|nef|arw)$/i.test(file.name)){errors.push(file.name+": formato non riconosciuto");processed++;onProgress?.(processed,allFiles.length,file.name);return;}
@@ -716,13 +722,13 @@ async function galleryUpload(files,albumId,appointmentId,onProgress){
    if(up.error)throw Error("Storage: "+up.error.message);
    const ins=await supabaseClient.from("gallery_photos").insert({user_id:currentUser.id,album_id:albumId,appointment_id:appointmentId,name:prepared.name,storage_path:path});
    if(ins.error){await supabaseClient.storage.from("job-documents").remove([path]);throw Error("Database: "+ins.error.message);}
-   done++;
+   uploaded.push({path,file});done++;
   }catch(error){errors.push(file.name+": "+(error.message||String(error))+" (verifica limite file del bucket Supabase)");}finally{processed++;onProgress?.(processed,allFiles.length,file.name);}
  };
  await Promise.all(Array.from({length:Math.min(2,queue.length)},async()=>{while(queue.length){await uploadOne(queue.shift());}}));
  if(errors.length)toast("Foto non caricate: "+errors.join(" | "));
  else if(done)toast(done+" foto caricate");
- return {done,errors};
+ return {done,errors,uploaded};
 }
 
 function galleryForJob(appointmentId){

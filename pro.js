@@ -4,8 +4,8 @@ const el=id=>document.getElementById(id),esc=escapeHTML,job=id=>appointments.fin
 const key=()=> "igea.pro.3."+(currentUser?.id||"local");
 function saved(){try{return JSON.parse(localStorage.getItem(key()))||{};}catch{return {};}}
 function put(id,v){
- try{localStorage.setItem(key(),JSON.stringify({...saved(),[id]:v}));return true;}
- catch{alert("Salvataggio locale non disponibile.");return false;}
+ try{jobStore.write(id,v);return true;}
+ catch(e){alert(e.message);return false;}
 }
 const info=a=>saved()[a.id]||{};
 function stats(a,f,h){
@@ -14,18 +14,20 @@ function stats(a,f,h){
 }
 window.igeaMargin=(a,f,mini=false)=>{
  const data=info(a),id=esc(a.id);
- if(mini)return `<div class="proLine">Margine previsto <b>${f.total?money(f.total-f.expenses):"—"}</b></div>`;
+ const pct=a.status==="completato"?100:Number(data.progress||0);
+ const project=`<div class="sProgress"><div class="sBar"><b>${pct}% completato</b><button class="sButton" data-studio="site" data-target="${id}">Cantiere ›</button></div><progress max="100" value="${pct}"></progress></div>`;
+ if(mini)return `${project}<div class="proLine">Margine previsto <b>${f.total?money(f.total-f.expenses):"—"}</b></div>`;
  const groups=new Map();
  for(const x of f.jobMovements.filter(x=>x.type!=="income")){
   const label=x.category||"Altre spese";groups.set(label,(groups.get(label)||0)+Number(x.amount));
  }
- return `<section class="proPanel"><h3>Risultato del lavoro</h3>
+ return `<section class="proPanel">${project}<h3>Risultato del lavoro</h3>
  ${Array.from(groups,([k,v])=>`<div class="proLine">${esc(k)}<b>${money(v)}</b></div>`).join("")}
  <div id="marginStats">${stats(a,f,data.hours)}</div>
  <small>Importo concordato meno spese registrate. Cassa = incassato meno spese. IVA non scorporata, prima di imposte e costi generali.</small>
  <label>Ore lavorate<input id="proHours" type="number" step=".01" min="0" value="${esc(data.hours||"")}" data-hours="${id}"></label>
  <div class="proFields"><label>Manutenzione<input type="date" id="serviceDue" value="${esc(data.service||"")}"></label><label>Fine garanzia<input type="date" id="warrantyDue" value="${esc(data.warranty||"")}"></label></div>
- <small>Ore e scadenze sono salvate solo su questo dispositivo.</small>
+ <small><span data-sync-status>${esc(jobStore.status())}</span></small>
  <div class="proBar"><button class="secondary" data-hours-save="${id}">Salva dati</button><button class="secondary" data-cost="${id}">Aggiungi spesa</button></div>
  <button class="secondary" data-ics="${id}">Esporta date in Calendario</button> <button class="primary" data-report="${id}">Rapportino e firma</button></section>`;
 };
@@ -101,6 +103,8 @@ window.addEventListener("igea:render",monthChart);monthChart();
 function saveDetails(a){
  if(!el("proHours").reportValidity())return false;
  const data={hours:el("proHours").value,service:el("serviceDue").value,warranty:el("warrantyDue").value};
+ const logged=(jobStore.get(a.id).days||[]).reduce((n,x)=>n+x.hours,0);
+ if(Number(data.hours)+.001<logged){alert("Le ore non possono essere inferiori a quelle già registrate nel diario.");return false;}
  if(!put(a.id,data))return false;
  reminders();return true;
 }
@@ -288,7 +292,7 @@ function report(a){
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b)return;
  const t=b.dataset;
- if(t.hoursSave&&saveDetails(job(t.hoursSave)))toast("Ore e scadenze salvate sul dispositivo.");
+ if(t.hoursSave&&saveDetails(job(t.hoursSave)))toast("Dati salvati. Verifica lo stato della sincronizzazione.");
  if(t.report&&saveDetails(job(t.report)))report(job(t.report));
  if(t.ics)exportDates(job(t.ics));
  if(t.cost)cost(job(t.cost));

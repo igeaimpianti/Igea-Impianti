@@ -38,7 +38,7 @@ async function registerNotificationDevice(){
        Notification.permission !== "granted" || !currentUser) return false;
 
     notificationRegistration =
-        await navigator.serviceWorker.register("./sw.js?v=20261109-7");
+        await navigator.serviceWorker.register("./sw.js?v=20261218-5");
     await navigator.serviceWorker.ready;
 
     let subscription =
@@ -102,7 +102,7 @@ function offerAppointmentNotifications(){
     if(Notification.permission === "denied") return;
 
     $("modalContent").innerHTML = `
-        <h2>🔔 Notifiche appuntamenti</h2>
+        <h2><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16l-2-4V9a6 6 0 1 0-12 0v4zM10 20q2 3 4 0"/></svg> Notifiche appuntamenti</h2>
         <p>Ricevi automaticamente un avviso un giorno prima e un'ora prima di ogni appuntamento.</p>
         <button class="primary" onclick="requestAppointmentNotifications()">Consenti notifiche</button>
         <button onclick="closeModal()">Non ora</button>
@@ -323,7 +323,7 @@ async function init(){
 
     currentUser =
         session.user;
-
+    await igeaDevice.lock(currentUser.id);
 
     $("loginScreen").classList.add("hidden");
     document.body.dataset.auth = "ready";
@@ -513,6 +513,7 @@ async function loadDatabase(){
     await loadIgeaV15Data();
 
     renderAll();
+    window.dispatchEvent(new Event("igea:loaded"));
     openAppointmentFromNotification();
 
     window.setTimeout(
@@ -867,7 +868,7 @@ function renderClients(){
                         <button
                             class="primary"
                             onclick="openClientMaps('${client.id}')">
-                            📍 Vai
+                            <svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg> Vai
                         </button>
 
                     </div>
@@ -1180,7 +1181,7 @@ function clientHistory(id){
 
     $("modalContent").innerHTML = `
 
-        <h2>👤 ${escapeHTML(client.name)}</h2>
+        <h2><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a8 6 0 0 1 16 0v2"/></svg> ${escapeHTML(client.name)}</h2>
 
         <div class="sub">
             ${escapeHTML(client.phone || "")}
@@ -1198,14 +1199,14 @@ function clientHistory(id){
             ?
             `
             <div class="sub" style="margin-top:8px">
-                📍 ${escapeHTML(client.address)}${client.city ? " · "+escapeHTML(client.city) : ""}
+                <svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg> ${escapeHTML(client.address)}${client.city ? " · "+escapeHTML(client.city) : ""}
             </div>
 
             <button
                 class="blue"
                 style="width:100%;margin-top:10px"
                 onclick="openClientMaps('${client.id}')">
-                📍 Apri in Mappe
+                <svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg> Apri in Mappe
             </button>
             `
             :
@@ -1214,7 +1215,7 @@ function clientHistory(id){
 
         <div class="divider"></div>
 
-        <h3>📅 Appuntamenti</h3>
+        <h3><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v16H3zM7 3v5m10-5v5M3 10h18m-13 5h3"/></svg> Appuntamenti</h3>
 
         ${
             clientAppointments.length
@@ -1257,7 +1258,7 @@ function clientHistory(id){
         }
 
 
-        <h3>💳 Pagamenti</h3>
+        <h3><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h4"/></svg> Pagamenti</h3>
 
         ${
             clientPayments.length
@@ -1764,11 +1765,11 @@ function appointmentCard(
 
         ${programmed ? `
             <div class="actions appointment-actions" style="flex-wrap:wrap">
-                <button class="success" onclick="completeAppointment('${appointment.id}')">✓ Completa</button>
+                <button class="secondary" data-studio="site" data-target="${escapeHTML(appointment.id)}">Cantiere</button><button class="success" onclick="completeAppointment('${appointment.id}')">✓ Completa</button>
                 <button class="secondary" onclick="editProgrammedAppointment('${appointment.id}')">✏️ Modifica</button>
-                <button class="blue" onclick="openJobDocuments('${appointment.id}')">📎 Documenti</button>
-                <button class="secondary" onclick="openAppointmentExpense('${appointment.id}')">💶 Entrata / Uscita</button>
-                <button class="danger" onclick="deleteProgrammedAppointment('${appointment.id}')">🗑️ Elimina</button>
+                <button class="blue" onclick="openJobDocuments('${appointment.id}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5"/></svg> Documenti</button>
+                <button class="secondary" onclick="openAppointmentExpense('${appointment.id}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h4"/></svg> Entrata / Uscita</button>
+                <button class="danger" onclick="deleteProgrammedAppointment('${appointment.id}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15m-8 4v7m4-7v7"/></svg> Elimina</button>
             </div>
         ` : `
             <div style="margin-top:9px">
@@ -1827,7 +1828,7 @@ function openCompletedAppointmentDetail(id){
     $("modalContent").innerHTML = `
         <div class="between" style="align-items:flex-start">
             <div>
-                <h2 style="margin-bottom:4px">📋 Dettaglio appuntamento</h2>
+                <h2 style="margin-bottom:4px"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5"/></svg> Dettaglio appuntamento</h2>
                 <div class="item-title">${escapeHTML(client?.name || "Cliente")}</div>
                 <div class="sub">
                     ${formatDate(appointment.date)}
@@ -1839,12 +1840,12 @@ function openCompletedAppointmentDetail(id){
 
         ${appointment.notes ? `
             <div class="item" style="margin-top:14px">
-                <b>📝 Lavoro eseguito</b>
+                <b><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5"/></svg> Lavoro eseguito</b>
                 <div class="sub" style="margin-top:6px">${escapeHTML(appointment.notes)}</div>
             </div>
         ` : ""}
 
-        <h3 style="margin-top:18px">💰 Riepilogo economico</h3>
+        <h3 style="margin-top:18px"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h4"/></svg> Riepilogo economico</h3>
         <div class="rate-summary">
             <div>
                 <span>Importo lavoro</span>
@@ -1860,7 +1861,7 @@ function openCompletedAppointmentDetail(id){
             </div>
         </div>
 
-        <h3 style="margin-top:18px">💸 Spese del lavoro</h3>
+        <h3 style="margin-top:18px"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h4"/></svg> Spese del lavoro</h3>
         ${
             linkedExpenses.length
             ? linkedExpenses.map(item=>`
@@ -1882,10 +1883,10 @@ function openCompletedAppointmentDetail(id){
                 : '<div class="empty">Nessuna spesa collegata.</div>'
         }
 
-        <h3 style="margin-top:18px">📎 Documenti allegati</h3>
-        <button class="secondary" style="width:100%;margin-bottom:10px" onclick="galleryOpenJobAlbum('${appointment.id}')">📷 Apri album fotografico del lavoro</button>
+        <h3 style="margin-top:18px"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5"/></svg> Documenti allegati</h3>
+        <button class="secondary" style="width:100%;margin-bottom:10px" onclick="galleryOpenJobAlbum('${appointment.id}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg> Apri album fotografico del lavoro</button>
         <button class="blue" style="width:100%;margin-bottom:10px" onclick="startDocumentScanAndUpload('${appointment.id}')">
-            📷 Scansiona e aggiungi documento
+            <svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg> Scansiona e aggiungi documento
         </button>
 
         ${
@@ -1906,7 +1907,7 @@ function openCompletedAppointmentDetail(id){
         <div class="divider"></div>
 
         <button class="danger" style="width:100%" onclick="deleteCompletedAppointmentFromDetail('${appointment.id}')">
-            🗑️ Elimina appuntamento
+            <svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15m-8 4v7m4-7v7"/></svg> Elimina appuntamento
         </button>
 
         <button class="secondary" style="width:100%;margin-top:8px" onclick="closeModal()">
@@ -1997,11 +1998,11 @@ function renderDashboardAppointments(){
 
                 ${jobMovementPreview(appointment.id)}
                 <div class="actions appointment-actions" style="flex-wrap:wrap">
-                    <button class="success" onclick="completeAppointment('${appointment.id}')">✓ Completa</button>
+                    <button class="secondary" data-studio="site" data-target="${escapeHTML(appointment.id)}">Cantiere</button><button class="success" onclick="completeAppointment('${appointment.id}')">✓ Completa</button>
                     <button class="secondary" onclick="editProgrammedAppointment('${appointment.id}')">✏️ Modifica</button>
-                    <button class="blue" onclick="openJobDocuments('${appointment.id}')">📎 Documenti</button>
-                    <button class="secondary" onclick="openAppointmentExpense('${appointment.id}')">💶 Entrata / Uscita</button>
-                    <button class="danger" onclick="deleteProgrammedAppointment('${appointment.id}')">🗑️ Elimina</button>
+                    <button class="blue" onclick="openJobDocuments('${appointment.id}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5"/></svg> Documenti</button>
+                    <button class="secondary" onclick="openAppointmentExpense('${appointment.id}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h4"/></svg> Entrata / Uscita</button>
+                    <button class="danger" onclick="deleteProgrammedAppointment('${appointment.id}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15m-8 4v7m4-7v7"/></svg> Elimina</button>
                 </div>
             </div>
         `;
@@ -2167,7 +2168,7 @@ function completeAppointment(id){
 
     $("modalContent").innerHTML = `
 
-        <h2>💳 Completa appuntamento</h2>
+        <h2><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h4"/></svg> Completa appuntamento</h2>
         ${jobMovementPreview(appointment.id)}
         <div class="sub" style="margin-bottom:12px">Le entrate già registrate rimangono nei movimenti. Non registrarle nuovamente come pagamento incassato, per evitare doppi conteggi.</div>
 
@@ -2197,7 +2198,7 @@ function completeAppointment(id){
         </div>
 
 
-       <div class="item" style="margin:14px 0;border:1px solid #36506a;border-radius:14px;padding:14px"><label for="completionPhotos" style="display:block;font-weight:750;margin-bottom:8px">📷 Fotografie del lavoro (facoltative)</label><input id="completionPhotos" type="file" accept="image/*" multiple style="width:100%"><div class="sub" style="margin-top:8px">L’album viene creato solo se scegli delle foto. Puoi aggiungerle anche dopo dalla scheda del lavoro.</div></div>
+       <div class="item" style="margin:14px 0;border:1px solid #36506a;border-radius:14px;padding:14px"><label for="completionPhotos" style="display:block;font-weight:750;margin-bottom:8px"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg> Fotografie del lavoro (facoltative)</label><input id="completionPhotos" type="file" accept="image/*" multiple style="width:100%"><div class="sub" style="margin-top:8px">L’album viene creato solo se scegli delle foto. Puoi aggiungerle anche dopo dalla scheda del lavoro.</div></div>
        <label>
     ${priorIncome(id)?"Saldo da regolare dopo "+money(priorIncome(id))+" già incassati":"Importo totale del lavoro"}
 </label>
@@ -2261,7 +2262,7 @@ function completeAppointment(id){
                 class="active"
                 onclick="selectCompletionPaymentType('single')">
 
-                💶 Pagamento unico
+                <svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h4"/></svg> Pagamento unico
 
             </button>
 
@@ -2270,7 +2271,7 @@ function completeAppointment(id){
                 id="installmentPaymentBtn"
                 onclick="selectCompletionPaymentType('installments')">
 
-                📅 A rate
+                <svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v16H3zM7 3v5m10-5v5M3 10h18m-13 5h3"/></svg> A rate
 
             </button>
 
@@ -2284,7 +2285,7 @@ function completeAppointment(id){
             <div class="deposit-box">
 
                 <label style="margin-top:0;color:#16834b;font-weight:700">
-                    💶 Acconto
+                    <svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h4"/></svg> Acconto
                 </label>
 
                 <input
@@ -2418,9 +2419,9 @@ function completeAppointment(id){
 
 
         <div class="item" style="margin-top:14px">
-            <b>📄 Documenti del lavoro</b>
+            <b><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5"/></svg> Documenti del lavoro</b>
             <div class="sub">Puoi fotografare scontrini, fatture o DDT. Verranno salvati in PDF nel lavoro.</div>
-            <button class="blue" style="width:100%;margin-top:10px" onclick="startDocumentScan('${id}')">📷 Scansiona documento</button>
+            <button class="blue" style="width:100%;margin-top:10px" onclick="startDocumentScan('${id}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg> Scansiona documento</button>
             <div id="pendingDocumentList" class="sub" style="margin-top:8px"></div>
         </div>
 
@@ -4263,14 +4264,14 @@ function renderPayments(){
                         style="margin-top:12px">
 
                         <div class="stat">
-                            <small>🟢 Incassato</small>
+                            <small>Incassato</small>
                             <strong class="green">
                                 ${money(data.collected)}
                             </strong>
                         </div>
 
                         <div class="stat">
-                            <small>🟠 Residuo</small>
+                            <small>Residuo</small>
                             <strong class="orange">
                                 ${money(data.residual)}
                             </strong>
@@ -4437,9 +4438,9 @@ window.openJobFinance = function(id){
                                 ${
                                     income
                                     ?
-                                    "🟢 Entrata"
+                                    "Entrata"
                                     :
-                                    "🔴 Spesa"
+                                    "Spesa"
                                 }
                             </b>
 
@@ -4509,7 +4510,7 @@ window.openJobFinance = function(id){
             <div>
 
                 <h2 style="margin-bottom:3px">
-                    💼 ${escapeHTML(client?.name || "Cliente")}
+                    <svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v13H3zM8 7V4h8v3M3 12h18m-10 0v2h2v-2"/></svg> ${escapeHTML(client?.name || "Cliente")}
                 </h2>
 
                 <div class="sub">
@@ -4537,21 +4538,21 @@ window.openJobFinance = function(id){
             </div>
 
             <div class="stat">
-                <small>🟢 Incassato</small>
+                <small>Incassato</small>
                 <strong class="green">
                     ${money(data.collected)}
                 </strong>
             </div>
 
             <div class="stat">
-                <small>🟠 Residuo</small>
+                <small>Residuo</small>
                 <strong class="orange">
                     ${money(data.residual)}
                 </strong>
             </div>
 
             <div class="stat">
-                <small>🔴 Spese</small>
+                <small>Spese</small>
                 <strong class="red">
                     ${money(data.expenses)}
                 </strong>
@@ -4563,7 +4564,7 @@ window.openJobFinance = function(id){
             class="stat"
             style="margin-top:9px;text-align:center">
 
-            <small>💰 Netto incassato</small>
+            <small><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h4"/></svg> Netto incassato</small>
 
             <strong
                 class="${data.net >= 0 ? "green" : "red"}"
@@ -4598,13 +4599,13 @@ window.openJobFinance = function(id){
 
         <div class="divider"></div>
 
-        <h3>💳 Rate e pagamenti</h3>
+        <h3><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h4"/></svg> Rate e pagamenti</h3>
 
         ${paymentsHtml}
 
         <div class="divider"></div>
 
-        <h3>💰 Entrate e spese del lavoro</h3>
+        <h3><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h4"/></svg> Entrate e spese del lavoro</h3>
 
         ${movementsHtml}
 
@@ -4643,9 +4644,9 @@ window.addJobMovement = function(appointmentId,type){
             ${
                 type === "income"
                 ?
-                "🟢 Nuova entrata"
+                "Nuova entrata"
                 :
-                "🔴 Nuova spesa"
+                "Nuova spesa"
             }
         </h2>
 
@@ -5604,9 +5605,9 @@ function renderExpenses(){
                                 ${
                                     isIncome
                                     ?
-                                    "🟢 Entrata"
+                                    "Entrata"
                                     :
-                                    "🔴 Spesa"
+                                    "Spesa"
                                 }
 
                             </div>
@@ -5644,7 +5645,7 @@ function renderExpenses(){
                                 ?
                                 `
                                 <div class="sub" style="margin-top:5px">
-                                    👤 ${escapeHTML(movementClient.name)}
+                                    <svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a8 6 0 0 1 16 0v2"/></svg> ${escapeHTML(movementClient.name)}
                                 </div>
                                 `
                                 :
@@ -5656,7 +5657,7 @@ function renderExpenses(){
                                 ?
                                 `
                                 <div class="sub">
-                                    🔧 ${formatDate(movementAppointment.date)}
+                                    <svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v13H3zM8 7V4h8v3M3 12h18m-10 0v2h2v-2"/></svg> ${formatDate(movementAppointment.date)}
                                     · ${escapeHTML(
                                         movementAppointment.notes ||
                                         movementAppointment.description ||
@@ -6106,16 +6107,16 @@ function renderNextAppointment(){
       .sort((a,b)=>(a.date+(a.time||"" )).localeCompare(b.date+(b.time||"")))[0];
     if(!next){ box.innerHTML='<div class="empty">Nessun prossimo appuntamento.</div>'; return; }
     const client=findClient(next.client_id);
-    box.innerHTML=`<div class="item" style="margin-bottom:0"><div class="between"><div><div class="item-title">${escapeHTML(client?.name||"Cliente")}</div><div class="sub">${formatDate(next.date)}${next.time?" · "+escapeHTML(next.time.slice(0,5)):""}</div>${next.notes?`<div class="sub">${escapeHTML(next.notes)}</div>`:""}</div><span class="badge orange">Prossimo</span></div><div class="actions" style="flex-wrap:wrap"><button class="success" onclick="completeAppointment('${next.id}')">✓ Completa</button><button class="secondary" onclick="editProgrammedAppointment('${next.id}')">✏️ Modifica</button><button class="blue" onclick="openJobDocuments('${next.id}')">📎 Documenti</button><button class="secondary" onclick="openAppointmentExpense('${next.id}')">💶 Entrata / Uscita</button></div></div>`;
+    box.innerHTML=`<div class="item" style="margin-bottom:0"><div class="between"><div><div class="item-title">${escapeHTML(client?.name||"Cliente")}</div><div class="sub">${formatDate(next.date)}${next.time?" · "+escapeHTML(next.time.slice(0,5)):""}</div>${next.notes?`<div class="sub">${escapeHTML(next.notes)}</div>`:""}</div><span class="badge orange">Prossimo</span></div><div class="actions" style="flex-wrap:wrap"><button class="secondary" data-studio="site" data-target="${escapeHTML(next.id)}">Cantiere</button><button class="success" onclick="completeAppointment('${next.id}')">✓ Completa</button><button class="secondary" onclick="editProgrammedAppointment('${next.id}')">✏️ Modifica</button><button class="blue" onclick="openJobDocuments('${next.id}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5"/></svg> Documenti</button><button class="secondary" onclick="openAppointmentExpense('${next.id}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h4"/></svg> Entrata / Uscita</button></div></div>`;
 }
 
 function renderWorkTasks(){
     const box=$("workTasksList"); if(!box)return;
     const open=workTasks.filter(t=>t.status!=="completato");
-    box.innerHTML=open.length?open.map(t=>`<div class="item"><div class="item-title">${escapeHTML(t.title||"Lavoro")}</div><div class="sub">${escapeHTML(t.client_name||"")}${t.notes?" · "+escapeHTML(t.notes):""}</div><div class="actions"><button class="blue" onclick="taskToAppointment('${t.id}')">📅 Appuntamento</button><button class="danger" onclick="deleteWorkTask('${t.id}')">Elimina</button></div></div>`).join(""):'<div class="empty">Nessun lavoro da eseguire.</div>';
+    box.innerHTML=open.length?open.map(t=>`<div class="item"><div class="item-title">${escapeHTML(t.title||"Lavoro")}</div><div class="sub">${escapeHTML(t.client_name||"")}${t.notes?" · "+escapeHTML(t.notes):""}</div><div class="actions"><button class="blue" onclick="taskToAppointment('${t.id}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v16H3zM7 3v5m10-5v5M3 10h18m-13 5h3"/></svg> Appuntamento</button><button class="danger" onclick="deleteWorkTask('${t.id}')">Elimina</button></div></div>`).join(""):'<div class="empty">Nessun lavoro da eseguire.</div>';
 }
 function openNewWorkTask(){
-    $("modalContent").innerHTML=`<h2>🧰 Nuovo lavoro da eseguire</h2><label>Cliente / riferimento</label><input id="taskClient" placeholder="Nome cliente"><label>Lavoro</label><input id="taskTitle" placeholder="Es. Installare allarme"><label>Note</label><textarea id="taskNotes" placeholder="Materiale, dettagli, sopralluogo..."></textarea><div class="actions"><button class="secondary" onclick="closeModal()">Annulla</button><button class="primary" onclick="saveWorkTask()">Salva</button></div>`;
+    $("modalContent").innerHTML=`<h2><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v13H3zM8 7V4h8v3M3 12h18m-10 0v2h2v-2"/></svg> Nuovo lavoro da eseguire</h2><label>Cliente / riferimento</label><input id="taskClient" placeholder="Nome cliente"><label>Lavoro</label><input id="taskTitle" placeholder="Es. Installare allarme"><label>Note</label><textarea id="taskNotes" placeholder="Materiale, dettagli, sopralluogo..."></textarea><div class="actions"><button class="secondary" onclick="closeModal()">Annulla</button><button class="primary" onclick="saveWorkTask()">Salva</button></div>`;
     $("modal").classList.add("modal-center"); $("modal").classList.remove("hidden");
 }
 async function saveWorkTask(){
@@ -6319,7 +6320,7 @@ function aiShowWorkTasks(){
         ? rows.map(t=>aiResultCard(`🧰 ${t.title||"Lavoro"}`,`
             <div class="sub">${escapeHTML(t.client_name||"")}</div>
             ${t.notes?`<div class="sub">${escapeHTML(t.notes)}</div>`:""}
-            <button class="blue" style="width:100%;margin-top:8px" onclick="taskToAppointment('${t.id}')">📅 Crea appuntamento</button>
+            <button class="blue" style="width:100%;margin-top:8px" onclick="taskToAppointment('${t.id}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v16H3zM7 3v5m10-5v5M3 10h18m-13 5h3"/></svg> Crea appuntamento</button>
           `)).join("")
         : '<div class="empty">Non ci sono lavori da eseguire.</div>';
 }
@@ -6460,7 +6461,7 @@ function renderIgeaAIAction(action, answer=""){
 
     let items="";
     if(Array.isArray(p.items) && p.items.length){
-        items = `<div class="ai-section"><div class="ai-section-title">🧾 <span>Voci preventivo</span></div>`+
+        items = `<div class="ai-section"><div class="ai-section-title"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5"/></svg> <span>Voci preventivo</span></div>`+
         p.items.map(i=>`<div class="ai-row"><div class="ai-label">${escapeHTML(i.description||i.name||"Voce")} × ${escapeHTML(i.quantity??1)}</div><div class="ai-value money-positive">${money(i.unit_price||0)}</div></div>`).join("")+
         `</div>`;
     }
@@ -6860,7 +6861,7 @@ async function openScanEditor(file,index,total){
     $("modalContent").innerHTML=`
         <h2>Scanner documento</h2>
         <div style="padding:30px 12px;text-align:center">
-            <div style="font-size:44px">📄</div>
+            <div style="font-size:44px"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5"/></svg> </div>
             <div style="font-weight:800;font-size:18px;margin-top:10px">Ritaglio automatico...</div>
             <div class="sub" style="margin-top:6px">Rilevo il foglio, correggo prospettiva e ombre.</div>
         </div>`;
@@ -6963,7 +6964,7 @@ function showScanFinalPreviewAuto(){
           </div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
-          <button class="secondary" onclick="scanRetakeCurrent()">📷 Rifai foto</button>
+          <button class="secondary" onclick="scanRetakeCurrent()"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg> Rifai foto</button>
           <button class="success" onclick="scanConfirmPreview()">✓ Conferma</button>
         </div>
         <button class="danger" style="width:100%;margin-top:8px" onclick="scanCancelAll()">Annulla scansione</button>`;
@@ -7006,7 +7007,7 @@ function showScanFinalPreview(){
           </div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
-          <button class="secondary" onclick="scanRetakeCurrent()">📷 Rifai foto</button>
+          <button class="secondary" onclick="scanRetakeCurrent()"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg> Rifai foto</button>
           <button class="secondary" onclick="scanBackToCorners()">⌗ Modifica bordi</button>
         </div>
         <button class="success" style="width:100%;margin-top:8px" onclick="scanConfirmPreview()">✓ Conferma pagina</button>
@@ -7191,7 +7192,7 @@ function openAllDocuments(){
     );
 
     $("modalContent").innerHTML=`
-        <h2>📄 Documenti</h2>
+        <h2><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5"/></svg> Documenti</h2>
         <div class="sub" style="margin-bottom:14px">
             ${docs.length} ${docs.length===1?"documento caricato":"documenti caricati"}
         </div>
@@ -7207,15 +7208,15 @@ function openAllDocuments(){
                     <div class="item">
                         <div class="between" style="align-items:flex-start">
                             <div style="min-width:0">
-                                <div class="item-title">📄 ${escapeHTML(doc.name||"Documento")}</div>
+                                <div class="item-title"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5"/></svg> ${escapeHTML(doc.name||"Documento")}</div>
                                 <div class="sub">
-                                    📅 ${escapeHTML(formatDocumentDate(doc.created_at)||"Data non disponibile")}
+                                    <svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v16H3zM7 3v5m10-5v5M3 10h18m-13 5h3"/></svg> ${escapeHTML(formatDocumentDate(doc.created_at)||"Data non disponibile")}
                                 </div>
                                 <div class="sub">
-                                    👤 ${escapeHTML(client?.name||"Cliente non disponibile")}
+                                    <svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a8 6 0 0 1 16 0v2"/></svg> ${escapeHTML(client?.name||"Cliente non disponibile")}
                                 </div>
                                 <div class="sub">
-                                    🧰 ${escapeHTML(documentJobLabel(appointment))}
+                                    <svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v13H3zM8 7V4h8v3M3 12h18m-10 0v2h2v-2"/></svg> ${escapeHTML(documentJobLabel(appointment))}
                                 </div>
                             </div>
                         </div>
@@ -7267,7 +7268,7 @@ async function deleteStoredDocumentFromArchive(id){
 
 async function openJobDocuments(appointmentId){
     const docs=jobDocuments.filter(d=>String(d.appointment_id)===String(appointmentId));
-    $("modalContent").innerHTML=`<h2>📎 Documenti allegati</h2><button class="blue" style="width:100%;margin-bottom:12px" onclick="galleryForJob('${appointmentId}')">📷 Aggiungi foto alla galleria cliente</button><button class="blue" style="width:100%;margin-bottom:12px" onclick="startDocumentScanAndUpload('${appointmentId}')">📷 Scansiona e aggiungi documento</button><div id="jobDocsBox">${docs.length?docs.map(d=>`<div class="item"><b>${escapeHTML(d.name)}</b><div class="actions"><button class="blue" onclick="openStoredDocument('${d.id}')">Apri</button><button class="secondary" onclick="shareStoredDocument('${d.id}')">Condividi</button><button class="danger" onclick="deleteStoredDocument('${d.id}')">Elimina</button></div></div>`).join(""):'<div class="empty">Nessun documento allegato.</div>'}</div><button class="secondary" style="width:100%" onclick="closeModal()">Chiudi</button>`;
+    $("modalContent").innerHTML=`<h2><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5"/></svg> Documenti allegati</h2><button class="blue" style="width:100%;margin-bottom:12px" onclick="galleryForJob('${appointmentId}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg> Aggiungi foto alla galleria cliente</button><button class="blue" style="width:100%;margin-bottom:12px" onclick="startDocumentScanAndUpload('${appointmentId}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg> Scansiona e aggiungi documento</button><div id="jobDocsBox">${docs.length?docs.map(d=>`<div class="item"><b>${escapeHTML(d.name)}</b><div class="actions"><button class="blue" onclick="openStoredDocument('${d.id}')">Apri</button><button class="secondary" onclick="shareStoredDocument('${d.id}')">Condividi</button><button class="danger" onclick="deleteStoredDocument('${d.id}')">Elimina</button></div></div>`).join(""):'<div class="empty">Nessun documento allegato.</div>'}</div><button class="secondary" style="width:100%" onclick="closeModal()">Chiudi</button>`;
     $("modal").classList.add("modal-center");$("modal").classList.remove("hidden");
 }
 
@@ -7289,13 +7290,13 @@ function openAppointmentExpense(appointmentId){
     const client=findClient(appointment.client_id);
 
     $("modalContent").innerHTML=`
-        <h2>💶 Registra entrata o uscita</h2>
+        <h2><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h4"/></svg> Registra entrata o uscita</h2>
         <div class="sub" style="margin-bottom:10px">
             ${escapeHTML(client?.name||"Cliente")} · ${formatDate(appointment.date)}
         </div>
         ${jobMovementPreview(appointmentId)}
         <label>Tipo di movimento</label>
-        <select id="quickExpenseType"><option value="expense">🔴 Uscita</option><option value="income">🟢 Entrata</option></select>
+        <select id="quickExpenseType"><option value="expense">Uscita</option><option value="income">Entrata</option></select>
         <label>Importo</label>
         <input id="quickExpenseAmount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00">
         <label>Descrizione</label>
