@@ -2197,7 +2197,7 @@ function completeAppointment(id){
         </div>
 
 
-       <div class="item" style="margin:14px 0;border:1px solid #36506a;border-radius:14px;padding:14px"><label for="completionPhotos" style="display:block;font-weight:750;margin-bottom:8px">📷 Fotografie del lavoro (facoltative)</label><input id="completionPhotos" type="file" accept="image/*" multiple style="width:100%"><div class="sub" style="margin-top:8px">Alla conferma verrà creato automaticamente un album dedicato a questo lavoro, anche senza foto. Potrai aggiungerne altre in seguito.</div></div>
+       <div class="item" style="margin:14px 0;border:1px solid #36506a;border-radius:14px;padding:14px"><label for="completionPhotos" style="display:block;font-weight:750;margin-bottom:8px">📷 Fotografie del lavoro (facoltative)</label><input id="completionPhotos" type="file" accept="image/*" multiple style="width:100%"><div class="sub" style="margin-top:8px">L’album viene creato solo se scegli delle foto. Puoi aggiungerle anche dopo dalla scheda del lavoro.</div></div>
        <label>
     ${priorIncome(id)?"Saldo da regolare dopo "+money(priorIncome(id))+" già incassati":"Importo totale del lavoro"}
 </label>
@@ -3739,7 +3739,7 @@ if(newExpenseToInsert > 0){
 
     try{
         const selectedCompletionPhotos=Array.from($("completionPhotos")?.files||[]);
-        await gallerySaveCompletedJobPhotos(updatedAppointment,selectedCompletionPhotos);
+        if(selectedCompletionPhotos.length)await gallerySaveCompletedJobPhotos(updatedAppointment,selectedCompletionPhotos);
     }catch(photoError){
         console.error("Album lavoro:",photoError);
         alert("Il lavoro è completato, ma l’album o alcune fotografie non sono stati salvati: "+photoError.message+". Potrai riprovare dalla scheda del lavoro.");
