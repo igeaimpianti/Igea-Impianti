@@ -12,26 +12,31 @@ async function galleryOpen(){
 
 }
 async function galleryRender(){
+ if(galleryOwner!==currentUser?.id){
+  if(galleryOwner!==null)galleryReset();
+  galleryOwner=currentUser?.id;
+ }
+ galleryStop();
+ const generation=++galleryGeneration,owner=galleryOwner;
+ const live=()=>generation===galleryGeneration&&currentUser?.id===owner&&!ge("gallery").classList.contains("hidden");
  const root=ge("galleryContent");root.textContent="Caricamento...";
- const {data:albums,error}=await supabaseClient.from("photo_albums").select("*").order("created_at",{ascending:false});
+ const {data:albums,error}=galleryAlbum==null?await galleryAlbums():
+   await supabaseClient.from("photo_albums").select("*").eq("id",galleryAlbum);
+ if(!live())return;
  if(error){root.textContent="Errore: "+error.message;return;}
  if(!galleryAlbum){
  ge("galleryBackSlot")?.replaceChildren();
- const filtered=albums.filter(album=>!gallerySearchTerm.trim()||[album.title,galleryAlbumDisplayTitle(album.title),new Date(album.created_at).toLocaleDateString("it-IT")].join(" ").toLocaleLowerCase("it").includes(gallerySearchTerm.trim().toLocaleLowerCase("it")));
- root.innerHTML='<div class="field" style="margin-bottom:16px"><label for="gallerySearch">Cerca cliente, lavoro o data</label><input id="gallerySearch" type="search" placeholder="Cerca album..." value="'+escapeHTML(gallerySearchTerm)+'"></div>'+(filtered.length?'<div class="gallery-album-list">'+filtered.map(album=>
+ root.innerHTML='<div class="field" style="margin-bottom:16px"><label for="gallerySearch">Cerca cliente, lavoro o data</label><input id="gallerySearch" type="search" placeholder="Cerca album..." value="'+escapeHTML(gallerySearchTerm)+'"></div>'+'<div class="gallery-album-list">'+albums.map(album=>
   '<button type="button" class="gallery-album" data-album="'+escapeHTML(String(album.id))+'">'+
   '<span class="gallery-cover" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.5"/><path d="m3 17 5-4 4 3 4-5 5 5"/></svg></span>'+
   '<span class="gallery-card-caption"><strong>'+escapeHTML(galleryAlbumDisplayTitle(album.title))+'</strong><small>Creato il '+escapeHTML(new Date(album.created_at).toLocaleDateString('it-IT'))+'</small><small data-gallery-count></small></span></button>'
- ).join("")+'</div>':'<div class="gallery-empty"><strong>Nessun album trovato</strong><p>Usa + per creare un album.</p></div>');
- ge("gallerySearch").oninput=e=>{const start=e.target.selectionStart;gallerySearchTerm=e.target.value;galleryRender();requestAnimationFrame(()=>{const input=ge("gallerySearch");if(input){input.focus();input.setSelectionRange(start,start);}});};
- for(const card of root.querySelectorAll("[data-album]")){
-  card.onclick=()=>{galleryAlbum=card.dataset.album;galleryRender();};
-  galleryLoadCover(card).catch(error=>console.warn("Copertina album",error));
- }
+ ).join("")+'</div><div class="gallery-empty"><strong>Nessun album trovato</strong><p>Usa + per creare un album.</p></div>';
+ galleryWatchCovers(root,albums,live);
  return;
  }
  const album=albums.find(a=>a.id===galleryAlbum);if(!album){galleryAlbum=null;return galleryRender();}
  const {data:photos,error:err}=await supabaseClient.from("gallery_photos").select("*").eq("album_id",galleryAlbum).order("created_at",{ascending:false});
+ if(!live())return;
  if(err){root.textContent=err.message;return;}
  root.innerHTML='<div class="gallery-album-toolbar"><button id="galleryBack" class="secondary">← Album</button><h3>'+escapeHTML(galleryAlbumDisplayTitle(album.title))+'</h3><p class="sub">Creato il '+escapeHTML(new Date(album.created_at).toLocaleDateString('it-IT'))+'</p></div><label class="gallery-upload-label" for="galleryFiles">＋ Carica foto</label><input id="galleryFiles" type="file" accept="image/*" multiple><div id="galleryStatus" class="sub"></div><div class="gallery-grid" id="galleryGrid"></div>';
  ge("galleryBack").onclick=()=>{galleryAlbum=null;galleryRender();};
@@ -64,35 +69,211 @@ async function galleryRender(){
  const grid=ge("galleryGrid");
  const viewable=[];
  if(!photos.length){grid.innerHTML='<p class="gallery-empty">Carica le prime foto di questo album.</p>';return;}
- const signed=await Promise.all(photos.map(async p=>({p, result:await supabaseClient.storage.from("job-documents").createSignedUrl(p.storage_path,3600)})));
- for(const {p,result} of signed){
- const {data,error:e}=result;
- if(e)continue;
+ const links=await gallerySign(photos.map(p=>p.storage_path),live);
+ if(!live())return;
+ for(const p of photos){
+ const data={signedUrl:links.get(p.storage_path)};
+ if(!data.signedUrl)continue;
  const box=document.createElement("div");box.className="gallery-photo gallery-tile";
  const img=document.createElement("img");const raw=galleryIsRaw(p.name);if(raw){img.alt="Originale RAW";img.style.display="none";const label=document.createElement("div");label.className="gallery-raw-label";label.textContent="📷 RAW · "+p.name;box.append(label);}else{img.src=data.signedUrl;img.alt=p.name;img.loading="lazy";img.decoding="async";img.fetchPriority="low";}const photoIndex=viewable.push({url:data.signedUrl,name:p.name,raw,id:p.id,storagePath:p.storage_path})-1;
  img.onclick=()=>galleryShowViewer(viewable,photoIndex);img.tabIndex=0;img.setAttribute("role","button");img.setAttribute("aria-label","Apri "+(p.name||"foto"));img.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();galleryShowViewer(viewable,photoIndex);}};if(raw)box.querySelector(".gallery-raw-label").onclick=()=>galleryShowViewer(viewable,photoIndex);
  box.append(img);grid.append(box);
  }
 }
-async function galleryLoadCover(card){
- const {data:photos,count,error}=await supabaseClient.from("gallery_photos")
-  .select("storage_path,name",{count:"exact"}).eq("album_id",card.dataset.album)
-  .order("created_at",{ascending:false}).limit(8);
- if(error||!card.isConnected)return;
- if(count!==null){const countLabel=card.querySelector("[data-gallery-count]");if(countLabel)countLabel.textContent=count===1?"1 foto":count+" foto";}
- const photo=photos.find(photo=>!galleryIsRaw(photo.name));
- if(!photo)return;
- const {data}=await supabaseClient.storage.from("job-documents").createSignedUrl(photo.storage_path,3600);
- if(!data?.signedUrl||!card.isConnected)return;
- const cover=card.querySelector(".gallery-cover");
- const image=document.createElement("img");
- image.alt="";
- image.loading="lazy";
- image.decoding="async";
- image.onerror=()=>image.remove();
- image.src=data.signedUrl;
- cover.append(image);
+// Private previews live only in this tab. Keys are immutable object paths.
+const galleryThumbs=new Map(),galleryLinks=new Map();
+let galleryGeneration=0,galleryOwner=null,galleryStop=()=>{};
+let galleryNested=true,galleryResize=null;
+function galleryReset(){
+ galleryStop();galleryGeneration++;galleryThumbs.clear();galleryLinks.clear();
+ galleryOwner=null;gallerySearchTerm="";galleryAlbum=null;galleryViewerItems=[];
+ ge("galleryContent")?.replaceChildren();
 }
+supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")galleryReset();});
+function galleryRemember(map,key,value,max){
+ map.delete(key);map.set(key,value);
+ if(map.size>max)map.delete(map.keys().next().value);
+}
+async function galleryAlbums(){
+ // Both aliases use the album FK. Limit only the cover candidates, never the count.
+ if(galleryNested){
+  const result=await supabaseClient.from("photo_albums")
+   .select("id,title,created_at,covers:gallery_photos(storage_path,name),stats:gallery_photos(count)")
+   .order("created_at",{ascending:false})
+   .order("created_at",{referencedTable:"covers",ascending:false})
+   .limit(8,{referencedTable:"covers"});
+  if(!result.error)return result;
+  if(/^PGRST|^42/.test(result.error.code||""))galleryNested=false;
+ }
+ return supabaseClient.from("photo_albums").select("id,title,created_at").order("created_at",{ascending:false});
+}
+async function gallerySign(paths,live){
+ const bucket=supabaseClient.storage.from("job-documents"),urls=new Map();
+ const missing=[...new Set(paths)].filter(path=>{
+  const hit=galleryLinks.get(path);
+  if(hit?.expires>Date.now()){urls.set(path,hit.url);return false;}
+  return true;
+ });
+ const keep=(path,url)=>{
+  if(!url||!live())return;
+  urls.set(path,url);
+  galleryRemember(galleryLinks,path,{url,expires:Date.now()+3000000},400);
+ };
+ for(let i=0;i<missing.length&&live();i+=60){
+  const group=missing.slice(i,i+60);
+  if(group.length>1){
+   try{
+    const {data,error}=await bucket.createSignedUrls(group,3600);
+    if(!error&&data)for(const row of data)if(group.includes(row.path))keep(row.path,row.signedUrl);
+   }catch{/* Older storage APIs may only accept a single path. */}
+  }
+  const rest=group.filter(path=>!urls.has(path));
+  for(let j=0;j<rest.length&&live();j+=4){
+   await Promise.all(rest.slice(j,j+4).map(async path=>{
+    const {data}=await bucket.createSignedUrl(path,3600);
+    keep(path,data?.signedUrl);
+   }));
+  }
+ }
+ return urls;
+}
+function galleryPaint(card,src){
+ if(!card.isConnected||card.querySelector(".gallery-cover img"))return;
+ const image=new Image();image.alt="";image.decoding="async";image.src=src;
+ image.onerror=()=>image.remove();
+ card.querySelector(".gallery-cover").append(image);
+}
+async function galleryPreview(url,signal){
+ if(signal.aborted)return;
+ const request=new AbortController(),cancel=()=>request.abort();
+ signal.addEventListener("abort",cancel,{once:true});
+ const timeout=setTimeout(cancel,12000);
+ let blob;
+ try{
+  const res=await fetch(url,{signal:request.signal,credentials:"omit",cache:"no-store"});
+  if(!res.ok)throw Error("HTTP "+res.status);
+  blob=await res.blob();
+ }finally{clearTimeout(timeout);signal.removeEventListener("abort",cancel);}
+ const objectURL=URL.createObjectURL(blob);
+ try{
+  const img=new Image();img.src=objectURL;await img.decode();
+  if(signal.aborted)return;
+  const canvas=document.createElement("canvas");
+  canvas.width=480;canvas.height=360;
+  const scale=Math.max(480/img.naturalWidth,360/img.naturalHeight);
+  const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
+  canvas.getContext("2d").drawImage(img,(480-w)/2,(360-h)/2,w,h);
+  const thumb=canvas.toDataURL("image/jpeg",.8);
+  canvas.width=canvas.height=1;
+  return thumb;
+ }finally{URL.revokeObjectURL(objectURL);}
+}
+function galleryWatchCovers(root,albums,live){
+ const index=new Map(albums.map(a=>[String(a.id),a]));
+ const controller=new AbortController(),pending=new Set();
+ const signal=controller.signal;
+ let timer,busy=false;
+ const active=()=>live()&&!signal.aborted;
+ const visible=card=>active()&&card.isConnected&&card.style.display!=="none";
+ const setCount=(card,n)=>{if(n!=null)card.querySelector("[data-gallery-count]").textContent=n+" foto";};
+ function cached(card,photo){
+  const thumb=galleryThumbs.get(photo?.storage_path);
+  if(!thumb)return false;
+  galleryPaint(card,thumb);return true;
+ }
+ async function prepare(card){
+  const album=index.get(card.dataset.album);
+  let photos=album.covers;
+  if(!Array.isArray(photos)){
+   const result=await supabaseClient.from("gallery_photos").select("storage_path,name",{count:"exact"})
+    .eq("album_id",album.id).order("created_at",{ascending:false}).limit(8);
+   if(result.error||!visible(card))return;
+   photos=album.covers=result.data||[];setCount(card,result.count);
+  }
+  const photo=photos.find(p=>!galleryIsRaw(p.name));
+  if(!photo||cached(card,photo)){observer?.unobserve(card);return;}
+  const path=photo.storage_path;
+  if(galleryResize!==false&&visible(card)){
+   try{
+    const {data,error}=await supabaseClient.storage.from("job-documents")
+     .createSignedUrl(path,3600,{transform:{width:480,height:360,resize:"cover",quality:75}});
+    if(error||!data?.signedUrl)throw Error("Anteprima non disponibile");
+    if(!visible(card))return;
+    if(data.signedUrl.includes("/render/image/")){
+     const thumb=await galleryPreview(data.signedUrl,signal);
+     if(!active()||!thumb)return;
+     galleryResize=true;galleryRemember(galleryThumbs,path,thumb,100);galleryPaint(card,thumb);return;
+    }
+    galleryRemember(galleryLinks,path,{url:data.signedUrl,expires:Date.now()+3000000},400);
+    galleryResize=false;
+   }catch{if(active()&&galleryResize===null)galleryResize=false;}
+  }
+  if(visible(card))return {card,path};
+ }
+ async function drain(){
+  if(!active()||busy||!pending.size)return;
+  busy=true;
+  const distance=card=>{const r=card.getBoundingClientRect();return Math.max(0,-r.bottom,r.top-innerHeight);};
+  const cards=[...pending].sort((a,b)=>distance(a)-distance(b)).slice(0,4);
+  cards.forEach(c=>pending.delete(c));
+  try{
+   const tasks=await Promise.all(cards.filter(visible).map(card=>prepare(card).catch(()=>null)));
+   const fallback=tasks.filter(t=>t&&visible(t.card));
+   if(!fallback.length)return;
+   const urls=await gallerySign(fallback.map(t=>t.path),active);
+   await Promise.all(fallback.map(async({card,path})=>{
+    if(!visible(card)||!urls.has(path))return;
+    const url=urls.get(path);
+    try{
+     const thumb=await galleryPreview(url,signal);
+     if(!active()||!thumb)return;
+     galleryRemember(galleryThumbs,path,thumb,100);galleryPaint(card,thumb);
+    }catch{if(visible(card)){galleryLinks.delete(path);galleryPaint(card,url);}}
+   }));
+  }finally{
+   for(const card of cards)if(card.querySelector(".gallery-cover img")){observer?.unobserve(card);pending.delete(card);}
+   busy=false;if(active()&&pending.size)schedule();
+  }
+ }
+ function schedule(){clearTimeout(timer);timer=setTimeout(()=>drain().catch(()=>{}),0);}
+ const observer=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{
+  for(const entry of entries){
+   if(entry.isIntersecting&&!entry.target.querySelector(".gallery-cover img"))pending.add(entry.target);else pending.delete(entry.target);
+  }
+  schedule();
+ },{rootMargin:"160px 0px"}):null;
+ const page=ge("gallery");
+ const leave=new MutationObserver(()=>{if(page.classList.contains("hidden"))galleryStop();});
+ leave.observe(page,{attributes:true,attributeFilter:["class"]});
+ galleryStop=()=>{leave.disconnect();controller.abort();observer?.disconnect();pending.clear();clearTimeout(timer);};
+ const cards=[...root.querySelectorAll("[data-album]")];
+ for(const card of cards){
+  const album=index.get(card.dataset.album);
+  const photo=album.covers?.find(p=>!galleryIsRaw(p.name));
+  setCount(card,album.stats?.[0]?.count);
+  card.onclick=()=>{galleryAlbum=album.id;galleryRender();};
+  if(cached(card,photo)||Array.isArray(album.covers)&&!photo)continue;
+  if(observer)observer.observe(card);else pending.add(card);
+ }
+ const input=ge("gallerySearch"),empty=root.querySelector(".gallery-empty");
+ function filter(){
+  gallerySearchTerm=input.value;
+  const term=gallerySearchTerm.trim().toLocaleLowerCase("it");
+  let found=0;
+  for(const card of cards){
+   const album=index.get(card.dataset.album);
+   const match=!term||[album.title,galleryAlbumDisplayTitle(album.title),new Date(album.created_at).toLocaleDateString("it-IT")].join(" ").toLocaleLowerCase("it").includes(term);
+   if(match){card.style.removeProperty("display");found++;}
+   else card.style.setProperty("display","none","important");
+  }
+  if(!observer){for(const card of cards)if(visible(card)&&!card.querySelector(".gallery-cover img"))pending.add(card);schedule();}
+  empty.style.setProperty("display",found?"none":"block","important");
+ }
+ input.oninput=filter;filter();
+ if(!observer)schedule();
+}
+
+
 function galleryAlbumDisplayTitle(title){return String(title||"").replace(/\s*·\s*#L-[0-9a-f]{8}$/i,"");}
 function galleryAlbumWorkSuffix(title){return String(title||"").match(/(\s*·\s*#L-[0-9a-f]{8})$/i)?.[1]||"";}
 function galleryLinkedWork(album){const marker=String(album?.title||"").match(/#L-([0-9a-f]{8})$/i)?.[1];return marker?appointments.find(a=>String(a.id).slice(0,8).toLowerCase()===marker.toLowerCase()):null;}
@@ -226,6 +407,7 @@ async function galleryDeleteCurrent(){
  if(!confirm("Vuoi eliminare definitivamente questa fotografia? Questa operazione non può essere annullata."))return;
  const result=await supabaseClient.from("gallery_photos").delete().eq("id",item.id);
  if(result.error){toast("Eliminazione non riuscita: "+result.error.message);return;}
+ galleryThumbs.delete(item.storagePath);galleryLinks.delete(item.storagePath);
  const storage=await supabaseClient.storage.from("job-documents").remove([item.storagePath]);
  if(storage.error)toast("Foto rimossa dall’album, ma eliminazione del file non riuscita: "+storage.error.message);
  galleryCloseViewer();await galleryRender();toast("Foto eliminata");
