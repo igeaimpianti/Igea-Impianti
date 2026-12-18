@@ -299,3 +299,119 @@ document.addEventListener("click",e=>{
  if(t.follow)changeQuoteStatus(t.follow);
 });
 })();
+
+/* Dettaglio di cassa. La scheda lavoro e la panoramica hanno perimetri distinti. */
+(()=>{
+"use strict";
+const by=id=>document.getElementById(id),esc=escapeHTML;
+const dialog=document.createElement("dialog");
+dialog.id="cashBook";
+dialog.setAttribute("aria-labelledby","cashTitle");
+document.body.append(dialog);
+const types={all:"Tutti",income:"Entrate",expense:"Uscite"};
+const amount=n=>cashFormatter.format(n/100);
+const signed=n=>(n<0?"−":n>0?"+":"")+amount(Math.abs(n));
+const label=d=>d?new Date(d+"T12:00:00").toLocaleDateString("it-IT",{weekday:"short",day:"numeric",month:"long",year:"numeric"}):"Senza data";
+const fold=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const chevron='<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg>';
+let mode,rows=[],visible=[],workId;
+function buildRows(id){
+ const scoped=id!=null;
+ const source=scoped?jobMovementTotals(id).list:expenses.filter(x=>inDashboardRange(x.date));
+ const list=source.map(x=>({
+   date:x.date||"",type:x.type||"expense",cents:Math.round(Number(x.amount||0)*100),
+   title:x.description||(x.type==="income"?"Entrata":"Uscita"),category:x.category||"",
+   note:x.notes||"",client:findClient(x.client_id)?.name||"",jobId:x.appointment_id
+ }));
+ if(!scoped){
+  for(const p of payments){
+   const date=p.payment_date||p.due_date;
+   if(getPaymentStatus(p)!=="pagato"||!inDashboardRange(date))continue;
+   list.push({date,type:"income",cents:Math.round(Number(p.amount||0)*100),title:"Pagamento incassato",
+    client:findClient(p.client_id)?.name||"",jobId:p.appointment_id,category:p.method||"Pagamento",
+    note:[!p.payment_date?"Data di incasso assente. È indicata la scadenza.":"",p.notes].filter(Boolean).join(" ")});
+  }
+ }
+ const jobs=new Map(appointments.map(a=>[String(a.id),a]));
+ for(const r of list){
+  const a=jobs.get(String(r.jobId));
+  r.work=a?jobDisplayTitle(a,findClient(a.client_id)):"";
+  r.client=r.client||findClient(a?.client_id)?.name||"";
+  r.value=r.type==="income"?r.cents:-r.cents;
+  r.search=fold([r.title,r.category,r.client,r.work,r.note,r.date,formatDate(r.date),amount(r.cents),amount(r.cents).replaceAll(".",""),r.cents/100].join(" "));
+ }
+ return list.sort((a,b)=>b.date.localeCompare(a.date));
+}
+function draw(){
+ const query=fold(by("cashSearch").value.trim()),date=by("cashDate").value;
+ const matches=rows.filter(r=>(!date||r.date===date)&&(!query||r.search.includes(query)));
+ visible=matches.filter(r=>mode==="all"||r.type===mode);
+ for(const b of dialog.querySelectorAll("[data-scope]")){
+   b.setAttribute("aria-pressed",String(mode===b.dataset.scope));
+ }
+ const total=visible.reduce((n,r)=>n+r.value,0);
+ by("cashAmount").textContent=mode==="expense"?signed(total):amount(total);
+ by("cashAmount").className=total<0?"cash-expense":total>0?"cash-income":"";
+ by("cashCount").textContent=(mode==="all"?"Saldo":types[mode])+" · "+visible.length+(visible.length===1?" movimento":" movimenti");
+ by("cashClear").hidden=!(query||date);
+ by("cashExport").disabled=!visible.length;
+ const groups=new Map();
+ for(const r of visible){
+   if(!groups.has(r.date))groups.set(r.date,[]);
+   groups.get(r.date).push(r);
+ }
+ by("cashRows").innerHTML=Array.from(groups,([day,entries])=>{
+   const net=entries.reduce((n,r)=>n+r.value,0);
+   return `<section><div class="cashDay"><span>${esc(label(day))}</span><b>${signed(net)}</b></div>${entries.map(r=>{
+    const sub=[!workId&&r.client,r.category!==r.title&&r.category].filter(Boolean).join(" · ");
+    return `<details><summary class="cash-${r.type}">
+      <i aria-hidden="true">${r.type==="income"?"↙":"↗"}</i>
+      <span>${esc(r.title)}<small>${esc(sub||types[r.type])}</small></span><b>${signed(r.value)}</b>${chevron}</summary>
+      <div class="cashMore">${[["Data movimento",formatDate(r.date)],["Cliente",r.client],["Lavoro",r.work],["Categoria",r.category],["Note",r.note]].filter(x=>x[1]).map(([k,v])=>`<div><small>${k}</small>${esc(v)}</div>`).join("")}</div></details>`;
+   }).join("")}</section>`;
+ }).join("")||`<div class="cashBlank">${query||date?"Nessun movimento corrisponde ai filtri.":mode==="income"?"Nessuna entrata registrata.":mode==="expense"?"Nessuna uscita registrata.":"Nessun movimento registrato."}</div>`;
+ by("cashRows").scrollTop=0;
+}
+function download(){
+ const cell=v=>{
+  let s=String(v??"");
+  if(/^\s*[=+@-]/.test(s))s="'"+s;
+  return '"'+s.replaceAll('"','""')+'"';
+ };
+ const lines=visible.map(r=>[formatDate(r.date),r.client,r.work,r.title,r.category,r.note].map(cell).concat(["income","expense"].map(t=>t===r.type?(r.cents/100).toFixed(2).replace(".",","):"")).join(";"));
+ const content="\uFEFFData;Cliente;Lavoro;Descrizione;Categoria;Note;Entrate EUR;Uscite EUR\r\n"+lines.join("\r\n");
+ const link=document.createElement("a");
+ link.href=URL.createObjectURL(new Blob([content],{type:"text/csv;charset=utf-8"}));
+ link.download="IGEA-"+(mode==="all"?"Movimenti":types[mode])+"-"+(by("cashDate").value||today())+".csv";
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+}
+function show(b){
+ workId=b.dataset.work;mode=b.dataset.ledger;
+ const a=workId!=null?appointments.find(x=>String(x.id)===workId):null;
+ if(workId!=null&&!a){toast("Lavoro non trovato.");return;}
+ rows=buildRows(workId);
+ const from=by("dashDateFrom").value,to=by("dashDateTo").value;
+ const title=a?findClient(a.client_id)?.name||"Lavoro":"Movimenti di cassa";
+ const subtitle=a?[a.date?"Lavoro del "+formatDate(a.date):"",a.notes||a.title].filter(Boolean).join(" · "):from&&to?formatDate(from)+" – "+formatDate(to):by("dashboardPeriod").selectedOptions[0].textContent;
+ dialog.innerHTML=`<div class="cashHead"><div><h2 id="cashTitle">${esc(title)}</h2><p>${esc(subtitle)}</p></div><button id="cashClose" autofocus aria-label="Chiudi dettaglio">×</button></div>
+ <div class="cashTop"><div role="status"><small id="cashCount"></small><strong id="cashAmount"></strong></div><button id="cashExport" aria-label="Esporta i movimenti visualizzati in CSV">↓ CSV</button></div>
+ <div class="cashModes">${Object.entries(types).map(([v,t])=>`<button data-scope="${v}">${t}</button>`).join("")}</div>
+ <div class="cashTools"><input id="cashSearch" type="search" aria-label="Cerca nei movimenti" placeholder="Voce o importo"><label>Giorno<input type="date" lang="it-IT" id="cashDate" aria-label="Filtra per giorno"></label></div>
+ <button id="cashClear" hidden>Azzera filtri</button><div id="cashRows"></div>`;
+ by("cashClose").onclick=()=>dialog.close();
+ for(const tab of dialog.querySelectorAll("[data-scope]"))tab.onclick=()=>{mode=tab.dataset.scope;draw();};
+ by("cashDate").onchange=by("cashSearch").oninput=draw;
+ by("cashClear").onclick=()=>{by("cashSearch").value=by("cashDate").value="";draw();};
+ by("cashExport").onclick=download;
+ draw();dialog.showModal();
+}
+dialog.addEventListener("keydown",e=>{if(e.key==="Escape"||e.key==="Tab")e.stopPropagation();});
+dialog.onclose=()=>{dialog.replaceChildren();rows=[];visible=[];};
+for(const [id,kind] of [["dashIncome","income"],["dashExpenses","expense"],["dashNet","all"]]){
+ const card=by(id).closest("article");
+ card.setAttribute("role","button");card.setAttribute("aria-haspopup","dialog");card.tabIndex=0;
+ card.dataset.ledger=kind;
+ card.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();card.click();}};
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-ledger]");if(b)show(b);});
+})();

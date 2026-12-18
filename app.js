@@ -5963,9 +5963,16 @@ function jobMovementTotals(id){
  const sum=type=>Math.round(list.filter(x=>(x.type||"expense")===type).reduce((n,x)=>n+Number(x.amount||0),0)*100)/100;
  return {income:sum("income"),expense:sum("expense"),list};
 }
+const cashFormatter=new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR",useGrouping:"always"});
 function jobMovementPreview(id){
  const t=jobMovementTotals(id);
- return `<div class="grid3" style="margin-top:10px"><div class="stat"><small>Entrate attuali</small><strong class="green">${money(t.income)}</strong></div><div class="stat"><small>Uscite attuali</small><strong class="red">${money(t.expense)}</strong></div><div class="stat"><small>Saldo provvisorio</small><strong>${money(t.income-t.expense)}</strong></div></div>`;
+ function tile(type,title,amount){
+  const count=type==="all"?t.list.length:t.list.filter(x=>(x.type||"expense")===type).length;
+  return `<button type="button" class="cashTile cash-${type}" data-ledger="${type}" data-work="${escapeHTML(id)}" aria-haspopup="dialog">
+   <span>${title}<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></span>
+   <strong ${Math.abs(amount)>=100000?"data-long":""}>${cashFormatter.format(amount)}</strong><small>${count} ${count===1?"movimento":"movimenti"}</small></button>`;
+ }
+ return `<div class="cashWrap"><div class="cashTiles">${tile("income","Entrate attuali",t.income)}${tile("expense","Uscite attuali",t.expense)}${tile("all","Saldo provvisorio",t.income-t.expense)}</div></div>`;
 }
 function inDashboardRange(date){
  const from=$("dashDateFrom")?.value, to=$("dashDateTo")?.value;
