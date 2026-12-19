@@ -1,6 +1,6 @@
 /* Cache application files only. Supabase records, credentials and documents are never cached. */
-const SHELL_CACHE = "igea-pro-shell-20261218-6";
-const SHELL_FILES = ["./studio.css?v=6","./device.js?v=5","./sync.js?v=5","./studio.js?v=6","./assets/album-zip.js?v=1","./pro.js?v=20261218-6","./pro.css?v=4","./", "./index.html", "./manifest.json?v=pro-1", "./assets/igea-mark.svg", "./icon.png", "./assets/components.css?v=pro-1", "./igea-pro.css?v=20261109-11", "./igea-refined.css?v=20261217-2", "./igea-jobs.css?v=20261109-2", "./app.js?v=20261218-6", "./preventivi.js?v=20261218-6", "./igea-pro-ui.js?v=20261217-2", "./igea-jobs.js?v=20261218-6", "./igea-gallery.js?v=20261218-6", "./assets/igea-logo-white.svg?v=1"];
+const SHELL_CACHE = "igea-pro-shell-20261219-1";
+const SHELL_FILES = ["./recovery.js?v=1","./studio.css?v=7","./device.js?v=5","./sync.js?v=5","./studio.js?v=7","./assets/album-zip.js?v=1","./pro.js?v=20261219-1","./pro.css?v=4","./", "./index.html", "./manifest.json?v=pro-1", "./assets/igea-mark.svg", "./icon.png", "./assets/components.css?v=pro-1", "./igea-pro.css?v=20261109-11", "./igea-refined.css?v=20261217-2", "./igea-jobs.css?v=20261109-2", "./app.js?v=20261219-1", "./preventivi.js?v=20261219-1", "./igea-pro-ui.js?v=20261219-1", "./igea-jobs.js?v=20261219-1", "./igea-gallery.js?v=20261219-1", "./assets/igea-logo-white.svg?v=1"];
 self.addEventListener("install", event => {
     event.waitUntil(caches.open(SHELL_CACHE).then(cache => cache.addAll(SHELL_FILES)));
     self.skipWaiting();
@@ -16,13 +16,18 @@ self.addEventListener("fetch", event => {
     const request = event.request;
     const url = new URL(request.url);
     if (request.method !== "GET" || url.origin !== self.location.origin) return;
-    // Serve network-first shell assets; no generic API or document interception.
-    const shellURLs = SHELL_FILES.map(path => new URL(path, self.registration.scope).href);
+    // Serve versioned static assets from cache and navigation from the network; no generic API or document interception.
+    const shellURLs = SHELL_FILES.concat("./logo-preventivo.png?v=1").map(path => new URL(path, self.registration.scope).href);
     if (request.mode !== "navigate" && !shellURLs.includes(url.href)) return;
     event.respondWith((async () => {
         const cache = await caches.open(SHELL_CACHE);
         try {
+            if(request.mode!=="navigate" && url.searchParams.has("v")){
+                const cached=await cache.match(request);
+                if(cached)return cached;
+            }
             const response = await fetch(request, {cache:"no-store"});
+            if(response.status>=500)throw Error("Servizio temporaneamente non disponibile");
             if (response.ok && shellURLs.includes(url.href)) await cache.put(request, response.clone());
             return response;
         } catch (error) {

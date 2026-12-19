@@ -5,7 +5,7 @@ let quotes = [];
 let articles = [];
 let quoteItems = [];
 let quoteSaving = false;
-let editingQuoteId = null;
+let editingQuoteId = null, editingVersion=null;
 
 const q = id => document.getElementById(id);
 const round2 = value => Math.round((Number(value) || 0) * 100) / 100;
@@ -369,6 +369,7 @@ window.addQuoteItem=function(item={},mode="manual"){
 window.removeQuoteItem=function(index){
 
     quoteItems.splice(index,1);
+    window.workCopy?.save("quotes");
 
     renderQuoteItems();
 };
@@ -424,6 +425,7 @@ window.selectSavedArticle=function(
     };
 
     renderQuoteItems();
+    window.workCopy?.save("quotes");
 };
 
 window.searchQuoteArticles=function(
@@ -702,29 +704,14 @@ async function nextQuoteNumber(){
     const prefix=
         `PREV-${year}-`;
 
-    const {
-        data,
-        error
-    }=
-        await supabaseClient
-            .from("quotes")
-            .select("quote_number")
-            .like(
-                "quote_number",
-                `${prefix}%`
-            );
-
-    if(error){
-        console.error(
-            "Errore lettura numerazione preventivi",
-            error
-        );
+    const source=[];
+    for(let offset=0;;offset+=500){
+        const {data,error}=await supabaseClient.from("quotes").select("quote_number")
+            .like("quote_number",prefix+"%").order("quote_number").range(offset,offset+499);
+        if(error)throw Error("Numerazione non disponibile. Riprova con la rete attiva.");
+        source.push(...data);
+        if(data.length<500)break;
     }
-
-    const source=
-        error
-            ?quotes
-            :(data||[]);
 
     const max=
         source
@@ -756,24 +743,16 @@ async function nextQuoteNumber(){
 
 async function loadQuotes(){
 
-    const {
-        data,
-        error
-    }=
-        await supabaseClient
-            .from("quotes")
-            .select("*")
-            .order(
-                "quote_date",
-                {ascending:false}
-            );
+    const {data,error}=await readArchive("quotes","quote_date",false);
+    document.body.toggleAttribute("data-quotes-error",!!error);
+
 
     if(error){
 
         console.error(error);
 
         toast(
-            "Prima esegui il comando SQL dei preventivi"
+            "Preventivi non aggiornati. Riprova quando torna la connessione."
         );
 
         return;
@@ -786,24 +765,16 @@ async function loadQuotes(){
 
 async function loadArticles(){
 
-    const {
-        data,
-        error
-    }=
-        await supabaseClient
-            .from("articles")
-            .select("*")
-            .order(
-                "name",
-                {ascending:true}
-            );
+    const {data,error}=await readArchive("articles","name",true);
+    document.body.toggleAttribute("data-articles-error",!!error);
+
 
     if(error){
 
         console.error(error);
 
         toast(
-            "Esegui l'aggiornamento SQL degli articoli"
+            "Catalogo non aggiornato. Controlla la rete."
         );
 
         return;
@@ -812,8 +783,6 @@ async function loadArticles(){
     articles=data||[];
 
     renderArticles();
-
-    renderQuoteItems();
 }
 
 window.saveArticle=async function(){
@@ -1259,6 +1228,8 @@ window.renderArticles=function(searchValue){
 window.emitQuote=async function(){
 
     if(quoteSaving)return;
+    window.workCopy?.save("quotes");
+    if(!navigator.onLine)return alert("Sei offline. Controlla la bozza e riprova online.");
     try{validateQuote();}catch(e){alert(e.message);return;}
 
     const client=
@@ -1351,6 +1322,9 @@ window.emitQuote=async function(){
             )
             :null;
 
+        if(editingQuoteId&&(!currentQuote||currentQuote.updated_at!==editingVersion)){
+            alert("Questa versione è cambiata. Verifica il preventivo in archivio. La copia locale è separata.");return;
+        }
         const payload={
 
             quote_number:
@@ -1406,6 +1380,7 @@ window.emitQuote=async function(){
                 .from("quotes")
                 .insert(payload);
 
+        if(editingQuoteId&&editingVersion)request.eq("updated_at",editingVersion);
         const {
             data,
             error
@@ -1417,8 +1392,7 @@ window.emitQuote=async function(){
         if(error){
 
             alert(
-                "Errore salvataggio preventivo:\n"+
-                error.message
+                (error.code==="PGRST116"?"Versione cambiata. Verifica l’archivio.":"Salvataggio non confermato. Controlla l’archivio prima di riprovare. "+error.message)
             );
 
             return;
@@ -1439,6 +1413,7 @@ window.emitQuote=async function(){
             quotes.unshift(data);
         }
 
+        window.workCopy?.done("quotes");
         const wasEditing=Boolean(editingQuoteId);
         resetQuoteForm();
         renderQuotes();
@@ -1468,6 +1443,8 @@ window.editQuote=function(id){
 
     if(!quote)return;
 
+    window.workCopy?.detach("quotes");
+    editingVersion=quote.updated_at;
     editingQuoteId=
         quote.id;
     q("quoteHeading").textContent="Modifica "+quote.quote_number;
@@ -2042,6 +2019,7 @@ function(id){
         return;
     }
 
+    resetAppointmentForm();
     showPage(
         "appointments"
     );
@@ -2114,6 +2092,7 @@ function(id){
 
     if(notesInput){
         notesInput.value=notes;
+        window.workCopy?.save("appointments");
     }
 
     window.scrollTo({
@@ -2205,7 +2184,7 @@ function renderQuotes(){
 
                         <button
                             class="secondary"
-                            onclick="editQuote('${item.id}')">
+                            onclick="if(canStartQuoteEdit())editQuote('${item.id}')">
                             Modifica
                         </button>
 
@@ -2275,7 +2254,7 @@ function loadQuoteLogo(){
                 ()=>resolve(null);
 
             image.src=
-                `logo-preventivo.png?v=${Date.now()}`;
+                `logo-preventivo.png?v=1`;
         }
     );
 }
@@ -2500,7 +2479,10 @@ window.igeaFollowUps=()=>quotes.filter(x=>x.status==="inviato").map(x=>({id:x.id
 
 function installQuoteTools(){
     setupOffers();
-    window.resetQuoteForm=resetQuoteForm;
+    window.resetQuoteForm=()=>{
+        if(quoteSaving||!confirm("Annullare le modifiche a questo preventivo?"))return;
+        window.workCopy?.done("quotes");resetQuoteForm();
+    };
     window.renderQuotes=renderQuotes;
     q("quoteDate").oninput=q("quoteValidity").oninput=dueLabel;
     q("previewQuote").onclick=async function(){
@@ -2535,12 +2517,14 @@ function installQuoteTools(){
         q("quoteHeading").textContent="Nuovo preventivo · Copia";
         q("cancelQuoteEditButton").textContent="Annulla copia";
         q("emitQuoteButton").textContent="Emetti e crea PDF";
+        window.workCopy?.save("quotes");
         toast("Copia pronta. Verifica cliente, prezzi e condizioni.");
     });
     dueLabel();
 }
 
 function resetQuoteForm(){
+    window.workCopy?.detach("quotes");
     loadTerms();
     q("quoteHeading").textContent="Nuovo preventivo";
     q("cancelQuoteEditButton").textContent="Annulla modifica";
@@ -2573,6 +2557,29 @@ function resetQuoteForm(){
     addQuoteItem();
 }
 
+window.quoteRecovery={
+ read:()=>({items:quoteItems,edit:editingQuoteId,version:editingQuoteId?editingVersion:null}),
+ reload:()=>Promise.all([loadQuotes(),loadArticles()]),
+ reset:resetQuoteForm,
+ available(d){
+    if(!Array.isArray(d.items)||d.items.length>30)return false;
+    const saved=quotes.find(x=>x.id===d.edit);
+    if(d.edit&&(!saved||saved.updated_at!==d.version)){
+        if(!confirm("Originale non disponibile o modificato. Riprendere come nuovo preventivo?"))return false;
+        d.edit=null;
+    }
+    return true;
+ },
+ restore(d){
+    editingQuoteId=d.edit||null;editingVersion=d.version;
+    quoteItems=d.items;
+    const old=quotes.find(x=>x.id===editingQuoteId);
+    q("quoteHeading").textContent=old?"Modifica "+old.quote_number:"Nuovo preventivo";
+    q("emitQuoteButton").textContent=old?"Salva modifiche e crea PDF":"Emetti e crea PDF";
+    q("cancelQuoteEditButton").classList.toggle("hidden",!old);
+    dueLabel();renderQuoteItems();
+ }
+};
 installQuoteStyles();
 
 installQuotePage();
@@ -3448,7 +3455,7 @@ async function(payload = {}){
 
 
         renderQuoteItems();
-
+        window.workCopy?.save("quotes");
 
         /* =========================
            PULSANTE

@@ -141,7 +141,7 @@ function plan(){
  el("appointmentDate").value=when?[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-"):"";
  el("appointmentTime").value=time?time[1].padStart(2,"0")+":"+(time[2]||"00"):"";
  el("jobValue").value=total;el("jobAdvance").value=advance;el("appointmentNotes").value=text;
- el("appointmentsComposer").scrollIntoView();toast("Verifica cliente, data, importi e note prima di salvare.");
+ window.workCopy?.save("appointments");el("appointmentsComposer").scrollIntoView();toast("Verifica cliente, data, importi e note prima di salvare.");
 }
 el("expenseCategory").insertAdjacentHTML("afterend",'<datalist id="proCosts"><option>Materiali</option><option>Collaboratori</option><option>Trasporti</option><option>Noleggio</option><option>Altre spese</option></datalist>');
 el("expenseCategory").setAttribute("list","proCosts");
@@ -192,7 +192,7 @@ function scan(){
   if((el("expenseAmount").value||el("expenseDescription").value)&&!confirm("Sostituire il movimento in compilazione?"))return;
   const a=job(el("scanJob").value);dlg.close();cost(a);
   el("expenseDescription").value=el("scanVendor").value;el("expenseAmount").value=el("scanAmount").value;el("expenseDate").value=el("scanDate").value;
-  el("expenseCategory").value="";el("expenseNotes").value="";toast("Verifica la spesa e salva.");
+  el("expenseCategory").value="";el("expenseNotes").value="";window.workCopy?.save("expenses");toast("Verifica la spesa e salva.");
  };
 }
 

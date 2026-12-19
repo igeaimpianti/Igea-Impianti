@@ -19,24 +19,56 @@ function panel(title,body){
 }
 function notify(text){toast(text);}
 function entries(){
- return expenses.map(x=>({date:x.date,desc:x.description||"Movimento",category:x.category||"Altre",client:findClient(x.client_id)?.name||"",value:Number(x.amount)*(x.type==="income"?1:-1)}))
- .concat(payments.filter(x=>getPaymentStatus(x)==="pagato").map(x=>({date:x.payment_date||x.due_date,desc:"Pagamento",category:x.method||"Incasso",client:findClient(x.client_id)?.name||"",value:Number(x.amount)})))
+ return expenses.map(x=>({kind:"movement",id:x.id,date:x.date,desc:x.description||"Movimento",category:x.category||"Altre",client:findClient(x.client_id)?.name||"",value:Number(x.amount)*(x.type==="income"?1:-1)}))
+ .concat(payments.filter(x=>getPaymentStatus(x)==="pagato").map(x=>({kind:"payment",id:x.id,date:x.payment_date||x.due_date,desc:"Pagamento",category:x.method||"Incasso",client:findClient(x.client_id)?.name||"",value:Number(x.amount)})))
  .filter(x=>x.date).sort((a,b)=>a.date.localeCompare(b.date));
 }
 function summary(list){
  const inc=round(list.reduce((t,x)=>t+Math.max(0,x.value),0)),out=round(list.reduce((t,x)=>t-Math.min(0,x.value),0));
  return {inc,out,net:round(inc-out)};
 }
+function receivables(){
+ const done=appointments.filter(a=>a.status==="completato");
+ const ids=new Set(done.map(a=>String(a.id)));
+ return done.map(a=>({kind:"balance",id:a.id,date:a.date,value:getJobFinancials(a).residual,
+  desc:jobDisplayTitle(a,findClient(a.client_id)),client:clientName(a.client_id)}))
+ .concat(payments.filter(p=>getPaymentStatus(p)!=="pagato"&&!ids.has(String(p.appointment_id)))
+ .map(p=>({kind:"payment",id:p.id,date:p.due_date,value:Number(p.amount||0),desc:p.description||"Rata",client:clientName(p.client_id)})))
+ .filter(x=>x.value>0);
+}
+function ledger(type){
+ const now=today(),debt=type==="credit";
+ const rows=debt?receivables():entries().filter(x=>x.date>=now.slice(0,7)+"-01"&&x.date<=now&&(type==="in"?x.value>0:x.value<0));
+ rows.sort((a,b)=>(debt?1:-1)*String(a.date||"").localeCompare(String(b.date||"")));
+ const d=panel(({credit:"Crediti totali",in:"Incassato",out:"Spese"})[type],
+ '<p class="sMuted">'+(debt?"Lavori conclusi e altre rate aperte":"Dal primo del mese a oggi")+'</p><input type="search" aria-label="Filtra movimenti" placeholder="Cerca cliente, voce o categoria"><div class="ledgerRows"></div>');
+ const box=d.querySelector(".ledgerRows"),input=d.querySelector("input");
+ function filter(){
+  const query=input.value.trim().toLocaleLowerCase("it");
+  const visible=rows.filter(x=>[x.client,x.desc,x.category,x.date&&formatDate(x.date),cash(Math.abs(x.value))].join(" ").toLocaleLowerCase("it").includes(query));
+  box.innerHTML=line(visible.length===1?"1 voce":visible.length+" voci",cash(round(visible.reduce((n,r)=>n+Math.abs(r.value),0))))+
+   (visible.map((r,i)=>'<button class="ledgerRow" data-row="'+i+'"><span><small>'+esc([r.date&&formatDate(r.date),r.client].filter(Boolean).join(" · "))+'</small><strong>'+esc(r.desc||r.category||"Lavoro")+'</strong></span><b>'+esc(cash(Math.abs(r.value)))+' ›</b></button>').join("")||empty("Nessuna voce trovata."));
+  box.onclick=e=>{
+   const b=e.target.closest("[data-row]");if(!b)return;
+   const r=visible[b.dataset.row];openRecord(r.kind,r.id,b);
+  };
+ }
+ input.oninput=filter;filter();
+}
 function overview(){
  const date=today(),start=date.slice(0,7)+"-01",prev=shift(start,-1),rows=entries();
  const m=summary(rows.filter(x=>x.date>=start&&x.date<=date)),old=summary(rows.filter(x=>x.date.startsWith(prev.slice(0,7))));
- const debt=appointments.filter(a=>a.status==="completato").reduce((v,a)=>v+getJobFinancials(a).residual,0)
- +payments.filter(p=>getPaymentStatus(p)!=="pagato"&&!appointments.some(a=>String(a.id)===String(p.appointment_id)&&a.status==="completato")).reduce((t,p)=>t+Number(p.amount),0);
+ const debt=round(receivables().reduce((sum,r)=>sum+r.value,0));
  const delta=round(m.net-old.net);
  $("sOverview").innerHTML=`<div class="sBar"><span class="sLabel">CASSA · ${monthName(date).toUpperCase()}</span>${button("Report PDF","report")}</div>
  <div class="sAmount">${cash(m.net)}</div><p class="sMuted">${delta>0?"+":""}${cash(delta)} rispetto a ${monthName(prev)} (mese intero)</p>
  <div class="sMetrics">${mini("Incassato",cash(m.inc))}${mini("Spese",cash(m.out))}${mini("Crediti totali",cash(debt))}</div>
  <small>Saldo fino a oggi. I crediti comprendono i lavori conclusi da saldare e le altre rate aperte.</small><div style="margin-top:12px"><svg class='sIcon' viewBox='0 0 24 24' aria-hidden='true'><path d='M3 7h18v13H3zM8 7V4h8v3M3 12h18m-10 0v2h2v-2'/></svg> ${button("Lavori e cantieri","jobs")}</div>`;
+ $("sOverview").querySelectorAll(".sMetrics>div").forEach((el,i)=>{
+  const b=document.createElement("button");b.type="button";b.className="ledgerLink";
+  b.append(...el.childNodes);b.querySelector("small").append(" ›");
+  b.onclick=()=>ledger(["in","out","credit"][i]);el.append(b);
+ });
 }
 function report(){
  const d=panel("Resoconto di cassa",`<div class="sPair"><label>Periodo<select id="sPeriod"><option value="month">Mese</option><option value="year">Anno</option></select></label>
@@ -405,6 +437,22 @@ function openRecord(kind,id,source){
    <h3>Voci del preventivo</h3>${items||empty("Nessuna voce registrata.")}
    ${rows.map(([k,v])=>line(k,cash(v))).join("")}${line("Totale preventivo",cash(quote.total))}
    ${quote.notes?"<h3>Note e condizioni</h3><p>"+esc(quote.notes)+"</p>":""}`;
+ }else if(kind==="movement"){
+  const row=byId(expenses,id);
+  if(!row)return missing();
+  const a=byId(appointments,row.appointment_id);
+  title=row.type==="income"?"Entrata":"Spesa";
+  body='<div class="sHero"><h3>'+esc(row.description)+'</h3>'+line("Importo",cash(row.amount))+line("Data",formatDate(row.date))+
+   (row.category?line("Categoria",row.category):"")+(row.client_id?line("Cliente",clientName(row.client_id)):"")+
+   (row.notes?"<p>"+esc(row.notes)+"</p>":"")+"</div>"+
+   (a?action("Apri pagamenti del lavoro","finance",()=>{leave();openJobFinance(a.id);}):"");
+ }else if(kind==="balance"){
+  if(!job)return missing();
+  const f=getJobFinancials(job);
+  title="Saldo da incassare";
+  body='<div class="sHero"><h3>'+esc(clientName(job.client_id))+'</h3><p>'+esc(jobDisplayTitle(job,findClient(job.client_id)))+'</p>'+
+   line("Importo lavoro",cash(f.total))+line("Incassato",cash(f.collected))+line("Residuo",cash(f.residual))+"</div>"+
+   action("Apri pagamenti del lavoro","finance",()=>{leave();openJobFinance(job.id);});
  }else if(kind==="payment"){
   if(!p)return missing();
   const a=byId(appointments,p.appointment_id);
@@ -484,7 +532,7 @@ document.addEventListener("click",async e=>{
     else{
      localStorage.setItem(key,"on");
      if(window.Notification&&navigator.serviceWorker){
-      if(await Notification.requestPermission()==="granted")await navigator.serviceWorker.register("./sw.js?v=20261218-6");
+      if(await Notification.requestPermission()==="granted")await navigator.serviceWorker.register("./sw.js?v=20261219-1");
       else notify("Permesso negato. Consulta gli avvisi nella Panoramica.");
      }else notify("Notifiche non disponibili qui. Usa il calendario.");
     }

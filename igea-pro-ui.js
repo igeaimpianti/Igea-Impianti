@@ -267,7 +267,7 @@ function newRecord(page){
  window.showPage(page);
  if(page==='quotes'){
   window.showQuoteArea('create');
-  if(!byId('cancelQuoteEditButton')?.classList.contains('hidden'))window.resetQuoteForm();
+  if(!byId('cancelQuoteEditButton')?.classList.contains('hidden')&&!byId('quoteCreateArea').inert)window.quoteRecovery.reset();
   byId('quoteSubject')?.focus();return;
  }
  const composer=byId(page+'Composer');if(composer)composer.open=true;
@@ -509,8 +509,7 @@ for(const name of ['openJobDocuments','openAllDocuments','startDocumentScan','st
   return original.apply(this,args);
  };
 }
-// Register the same worker URL used by appointment notifications.
-if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=pro-1').catch(error=>console.warn('Service worker:',error)));}
+
 // Reflect the visible page immediately on both navigation surfaces.
 document.querySelectorAll('[data-page="dashboard"]').forEach(b=>b.setAttribute('aria-current','page'));
 })();

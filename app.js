@@ -38,7 +38,7 @@ async function registerNotificationDevice(){
        Notification.permission !== "granted" || !currentUser) return false;
 
     notificationRegistration =
-        await navigator.serviceWorker.register("./sw.js?v=20261218-6");
+        await navigator.serviceWorker.register("./sw.js?v=20261219-1");
     await navigator.serviceWorker.ready;
 
     let subscription =
@@ -402,6 +402,9 @@ supabaseClient.auth
         if(event === "SIGNED_OUT"){
 
             currentUser = null;
+            document.body.dataset.auth="pending";
+            window.workCopy?.draw();
+            if(window.workCopy)window.setTimeout(()=>location.reload(),0);
 
             $("loginScreen")
                 .classList
@@ -417,6 +420,20 @@ supabaseClient.auth
    DATABASE
 ===================================================== */
 
+// Recupera tutte le pagine in ordine stabile prima di sostituire i totali.
+async function readArchive(table,column,ascending){
+    const data=[],size=500;
+    try{
+        for(let offset=0;;offset+=size){
+            const page=await supabaseClient.from(table).select("*")
+                .order(column,{ascending}).order("id",{ascending:true})
+                .range(offset,offset+size-1);
+            if(page.error)throw page.error;
+            data.push(...page.data);
+            if(page.data.length<size)return {data};
+        }
+    }catch(error){return {error};}
+}
 async function loadDatabase(){
 
     setCloudStatus(
@@ -432,26 +449,10 @@ async function loadDatabase(){
     ] =
     await Promise.all([
 
-        supabaseClient
-            .from("clients")
-            .select("*")
-            .order("name",{ascending:true}),
-
-        supabaseClient
-            .from("appointments")
-            .select("*")
-            .order("date",{ascending:true}),
-
-        supabaseClient
-            .from("payments")
-            .select("*")
-            .order("due_date",{ascending:true}),
-
-        supabaseClient
-            .from("expenses")
-            .select("*")
-            .order("date",{ascending:false})
-
+        readArchive("clients","name",true),
+        readArchive("appointments","date",true),
+        readArchive("payments","due_date",true),
+        readArchive("expenses","date",false)
     ]);
 
 
@@ -722,6 +723,7 @@ async function createClient(){
     }
 
 
+    window.workCopy?.done("clients");
     clients.push(data);
 
 
@@ -1436,6 +1438,7 @@ function selectAppointmentClient(id){
         client.id;
 
 
+    window.workCopy?.save("appointments");
     $("clientResults")
         .classList
         .add("hidden");
@@ -1582,6 +1585,7 @@ const payload = {
     }
 
 
+    window.workCopy?.done("appointments");
     appointments.push(data);
     if(advance>0){
         try{
@@ -3953,6 +3957,8 @@ async function deleteCompletedAppointment(id){
 ===================================================== */
 
 function resetAppointmentForm(){
+    window.workCopy?.detach("appointments");
+    pendingWorkTaskId=null;
     $("jobValue").value=$("jobAdvance").value="";
 
     [
@@ -5444,7 +5450,7 @@ async function createExpense(){
 
     if(
         !description ||
-        amount <= 0 ||
+        !Number.isFinite(amount) || !$("expenseAmount").checkValidity() || amount <= 0 ||
         !date
     ){
 
@@ -5510,6 +5516,7 @@ async function createExpense(){
     }
 
 
+    window.workCopy?.done("expenses");
     expenses.push(data);
 
 
@@ -6133,11 +6140,13 @@ async function deleteWorkTask(id){
 }
 function taskToAppointment(id){
     const task=workTasks.find(t=>String(t.id)===String(id)); if(!task)return;
+    resetAppointmentForm();
     pendingWorkTaskId = id;
     showPage("appointments");
     const match=clients.find(c=>(c.name||"").toLowerCase()===(task.client_name||"").toLowerCase());
     if(match){$("appointmentClient").value=match.name;$("appointmentClientId").value=match.id;} else {$("appointmentClient").value=task.client_name||"";}
     $("appointmentNotes").value=[task.title,task.notes].filter(Boolean).join("\n");
+    window.workCopy?.save("appointments");
     closeModal(); window.scrollTo({top:0,behavior:"smooth"}); toast("Lavoro riportato nell'appuntamento");
 }
 
