@@ -162,7 +162,7 @@ function calendar(){
  <div class="sBar sDateNav"><button aria-label="Precedente" data-step="-1">‹</button><b>${view==="day"?label(selected,{weekday:"short",day:"numeric",month:"long"}):monthName(selected)}</b><button aria-label="Successivo" data-step="1">›</button></div>
  ${view==="day"?"":`<div class="sDays">${["L","M","M","G","V","S","D"].map(x=>"<small>"+x+"</small>").join("")}${dates.map(cell).join("")}</div>`}
  <div class="sBar"><b>${view==="week"?"Impegni della settimana":formatDate(selected)}</b>${button("+ Appuntamento","plan",selected)}</div>
- ${sequence.map(date=>jobs.filter(a=>a.date===date).map(a=>`<button class="sSlot" data-job-id="${esc(a.id)}"><b>${view==="week"?label(date,{weekday:"short",day:"numeric"})+" · ":""}${esc(a.time?.slice(0,5)||"—")}</b><span>${esc(clientName(a.client_id))}<small>${esc(a.notes||a.title||"Intervento")}</small></span><i>${a.status==="completato"?"✓":"›"}</i></button>`).join("")).join("")||empty("Nessun impegno in questo periodo.")}`;
+ ${sequence.map(date=>jobs.filter(a=>a.date===date).map(a=>`<button class="sSlot" data-job-id="${esc(a.id)}"><b>${view==="week"?label(date,{weekday:"short",day:"numeric"})+" · ":""}${esc(a.time?.slice(0,5)||"—")}</b><span>${esc(clientName(a.client_id))}<small>${esc(a.notes||a.title||"Intervento")}</small>${officina.slot(a)}</span><i>${a.status==="completato"?"✓":"›"}</i></button>`).join("")).join("")||empty("Nessun impegno in questo periodo.")}`;
 }
 function changeDate(b){
  if(b.dataset.date)selected=b.dataset.date;
@@ -187,34 +187,39 @@ function site(a){
  const db=jobStore.get(a.id),f=getJobFinancials(a),done=a.status==="completato";
  let extras=structuredClone(db.extras||[]),days=structuredClone(db.days||[]);
  const base=round(f.total-extras.reduce((n,x)=>n+x.value,0));
- const d=panel("Cantiere",`<div class="sHero"><small>${esc(formatDate(a.date))} · ${done?"Completato":"In corso"}</small><h3>${esc(clientName(a.client_id))}</h3><p>${esc(a.notes||a.title)}</p><div id="sSiteMoney"></div></div>
+ if($("sSiteMoney"))return;
+ const d=panel("Cantiere",`${officina.tools(a)}<div class="sHero"><small>${esc(formatDate(a.date))} · ${done?"Completato":"In corso"}</small><h3>${esc(clientName(a.client_id))}</h3><p>${esc(a.notes||a.title)}</p><div id="sSiteMoney"></div></div>
  <div class="sPair"><label>Importo iniziale (€)<input type="number" step=".01" required min="0" id="sBase" value="${base}" ${done?"disabled":""}></label>
  <label>Avanzamento <b id="sPct"></b><input type="range" min="0" max="100" step="1" id="sProgress" value="${done?100:Number(db.progress||0)}" ${done?"disabled":""}></label></div>
  <h3>Extra concordati</h3><div id="sExtras"></div>
  ${done?empty("Per i lavori conclusi gli importi sono consultabili dalla scheda pagamenti."):'<div class="sPair"><label>Lavorazione<input id="sExtraName"></label><label>Importo (€)<input type="number" step=".01" min=".01" id="sExtraValue"></label></div>'+button("+ Aggiungi extra","extra")}
- <h3>Materiali e altre spese</h3>${f.jobMovements.filter(x=>x.type!=="income").map(x=>line(formatDate(x.date)+" · "+x.description,cash(x.amount))).join("")||empty("Nessuna spesa collegata.")}
+ <h3>Materiali e altre spese</h3><div id="opCosts">${f.jobMovements.filter(x=>x.type!=="income").map(x=>line(formatDate(x.date)+" · "+x.description,cash(x.amount))).join("")||empty("Nessuna spesa collegata.")}</div>
  <label>Materiali da acquistare<textarea id="sMaterials" maxlength="1600" placeholder="Indica solo quello che manca per questo cantiere">${esc(db.materialsToBuy||"")}</textarea></label>
  <h3>Diario fotografico</h3><div id="sDiary"></div>
- <div class="sPair"><label>Giornata<input id="sDay" type="date" value="${today()}"></label><label>Ore (decimali)<input id="sHours" type="number" max="24" min="0" step=".01"></label></div>
+ <div class="sPair"><label>Giornata<input id="sDay" type="date" value="${today()}"></label><label>Ore sul posto<input id="sHours" type="number" max="24" min="0" step=".01"></label></div>
+ <label>Viaggio effettivo (min, andata e ritorno)<input id="opTrip" type="number" step="1" min="0" max="1440" placeholder="0"></label><small>Alle ore sul posto si aggiunge il viaggio. Registra carburante e pedaggi in Spesa una sola volta.</small>
  <label>Attività svolte<textarea id="sNote" placeholder="Descrivi l’intervento"></textarea></label>
  <label>Foto della giornata<input id="sImages" type="file" accept="image/*" multiple></label>
  ${button("+ Aggiungi giornata","dayadd")}
- <p class="sMuted" id="sSiteNote">Le ore del diario si aggiungono alle ore iniziali. Le foto vengono caricate nell’album quando salvi.</p>
+ <p class="sMuted" id="sSiteNote">Ore mostrate al centesimo. Non reinserire il tempo già cronometrato. Le foto vengono caricate nell’album quando salvi.</p>
  <div class="sSave"><button id="sCommit" class="primary">Salva cantiere</button><small data-sync-status>${esc(jobStore.status())}</small></div>`);
  const original=Number(db.hours||0)-(db.days||[]).reduce((n,x)=>n+x.hours,0);
  const total=()=>round(Number($("sBase").value)+extras.reduce((s,x)=>s+x.value,0));
  const hours=()=>round(Math.max(0,original)+days.reduce((s,x)=>s+x.hours,0));
  function draw(){
-  const price=total(),rate=laborRate(),labor=round(hours()*rate),margin=round(price-f.expenses-labor);
+  const price=total(),rate=laborRate(),exact=hours()+officina.accuracy(days),labor=round(exact*rate),margin=round(price-f.expenses-labor);
   $("sPct").textContent=$("sProgress").value+"%";
   $("sSiteMoney").innerHTML=`<div class="sMetrics">${mini("Concordato",cash(price))}${mini("Incassato",cash(f.collected))}${mini("Residuo",cash(Math.max(0,price-f.collected)))}</div>
   ${line("Spese registrate",cash(f.expenses))}
+  ${line("Viaggio incluso",days.reduce((n,x)=>n+Number(x.travel||0),0)+" min")}
+  ${line("Resa oraria prima della manodopera",hours()&&price?cash((price-f.expenses)/exact):"—")}
+  ${line("Margine per ora",hours()&&price?cash(margin/exact):"—")}
   ${line("Manodopera · "+hours()+" h × "+cash(rate),cash(labor))}
   ${line(price?"Margine stimato · "+(100*margin/price).toLocaleString("it-IT",{maximumFractionDigits:1})+"%":"Margine stimato",cash(margin))}
   ${!hours()?empty("Aggiungi le ore al diario per includere la manodopera."):""}
   ${price<f.collected?line("Eccedenza incassata",cash(f.collected-price)):""}<small>Importi registrati, prima di imposte e costi generali. IVA non scorporata.</small>`;
   $("sExtras").innerHTML=extras.map((x,i)=>line(x.name,cash(x.value))+(done?"":button("Rimuovi","removeExtra",i))).join("")||empty("Nessun extra.");
-  $("sDiary").innerHTML=days.map((x,i)=>`<div class="sEntry">${line(formatDate(x.date),x.hours+" h")}<p>${esc(x.note)}</p>${x.paths?.length?button("Vedi "+x.paths.length+" foto","dailyPhotos",i):""}${x.files?.length?empty(x.files.length+" foto da caricare"):""}${button("Rimuovi voce","removeDay",i)}</div>`).join("")||empty("Aggiungi la prima giornata.");
+  $("sDiary").innerHTML=days.map((x,i)=>`<div class="sEntry">${line(formatDate(x.date),x.hours+" h"+(x.travel?" · viaggio "+Number(x.travel)+" min":""))}<p>${esc(x.note)}</p>${x.paths?.length?button("Vedi "+x.paths.length+" foto","dailyPhotos",i):""}${x.files?.length?empty(x.files.length+" foto da caricare"):""}${button("Rimuovi voce","removeDay",i)}</div>`).join("")||empty("Aggiungi la prima giornata.");
  }
  draw();$("sBase").oninput=$("sProgress").oninput=draw;
  let saving=false,dirty=false;
@@ -225,7 +230,7 @@ function site(a){
   dirty=true;
   const record={at:Date.now(),version:db.change,price:f.total,extras,
    days:days.map(({files,...v})=>v),fields:Object.fromEntries(inputs().map(x=>[x.id,x.value]))};
-  try{localStorage.setItem(localKey,JSON.stringify(record));msg.textContent="Bozza su questo dispositivo · foto da riselezionare. "+tip;}
+  try{localStorage.setItem(localKey,JSON.stringify(record));msg.textContent="Bozza su questo dispositivo · foto da riselezionare. "+tip;return true;}
   catch{msg.textContent="Copia locale non riuscita. Salva il cantiere prima di uscire.";}
  }
  try{
@@ -241,6 +246,32 @@ function site(a){
   }else if(prev)localStorage.removeItem(localKey);
  }catch{}
  d.oninput=stash;
+ $("sImages").onchange=()=>{
+  const count=$("sImages").files.length;
+  d.querySelector('[data-op="photo"]').lastChild.textContent=count?count+" foto scelte":"Foto";
+  if(count)$("sImages").scrollIntoView({block:"center"});
+ };
+ officina.tick();
+ d.addEventListener("click",e=>{
+  const cmd=e.target.closest("[data-op]")?.dataset.op;if(!cmd||saving)return;
+  try{
+   if(cmd==="photo"){$("sImages").click();return;}
+   if(cmd==="cost")return officina.expense(a,panel,()=>{
+    Object.assign(f,getJobFinancials(a));
+    $("opCosts").innerHTML=f.jobMovements.filter(x=>x.type!=="income").map(x=>line(formatDate(x.date)+" · "+x.description,cash(x.amount))).join("");
+    draw();renderAll();if($("modalContent").querySelector(".igea-detail"))window.studioOpenJob(a.id);
+   });
+   if(cmd==="material"||cmd==="hours"){
+    const input=$(cmd==="material"?"sMaterials":"sHours");input.focus();input.scrollIntoView({block:"center"});return;
+   }
+   officina.timer(cmd,(rows,token)=>{
+    if(days.some(x=>x.session===token))return stash();
+    if(rows.some(r=>days.filter(x=>x.date===r.date).reduce((s,x)=>s+x.hours,0)+r.hours>24))throw Error("Oltre 24 ore nel diario. Controlla le voci della giornata.");
+    days.unshift(...rows);draw();const ok=stash();
+    if(ok)notify("Tempo nel diario. Premi Salva cantiere.");return ok;
+   });
+  }catch(err){alert(err.message)}
+ });
  d.oncancel=e=>{if(saving||(dirty&&!confirm("Uscire senza salvare il cantiere?")))e.preventDefault();};
  d.querySelector("[data-exit]").onclick=()=>{if(!saving&&(!dirty||confirm("Uscire senza salvare il cantiere?")))d.close();};
  function addExtra(){
@@ -250,9 +281,10 @@ function site(a){
  }
  function addDay(){
   const h=$("sHours"),note=$("sNote"),date=$("sDay"),files=Array.from($("sImages").files);
-  if(!date.value||!h.reportValidity()||(!note.value.trim()&&!files.length&&!Number(h.value))){alert("Indica la data e almeno un’attività, le ore o una foto.");return false;}
-  if(days.filter(x=>x.date===date.value).reduce((s,x)=>s+x.hours,0)+Number(h.value)>24){alert("Controlla le ore della giornata.");return false;}
-  days.unshift({date:date.value,hours:Number(h.value),note:note.value.trim(),files,paths:[]});note.value=h.value=$("sImages").value="";return true;
+  const trip=$("opTrip"),travel=Number(trip.value),duration=round(Number(h.value)+travel/60);
+  if(!date.value||!h.reportValidity()||!trip.reportValidity()||(!note.value.trim()&&!files.length&&!duration)){alert("Indica la data e almeno un’attività, le ore o una foto.");return false;}
+  if(days.filter(x=>x.date===date.value).reduce((s,x)=>s+x.hours,0)+duration>24){alert("Controlla le ore della giornata.");return false;}
+  days.unshift({date:date.value,hours:duration,travel,note:note.value.trim(),files,paths:[]});trip.value=note.value=h.value=$("sImages").value="";$("sImages").onchange();return true;
  }
  d.addEventListener("click",async e=>{
   const b=e.target.closest("[data-studio]");if(!b)return;
@@ -274,7 +306,7 @@ function site(a){
  $("sCommit").onclick=async()=>{
   if(saving||!$("sBase").reportValidity())return;
   if(!done&&($("sExtraName").value||$("sExtraValue").value)&&!addExtra())return;
-  if(($("sHours").value||$("sNote").value||$("sImages").files.length)&&!addDay())return;
+  if(($("opTrip").value||$("sHours").value||$("sNote").value||$("sImages").files.length)&&!addDay())return;
   draw();
   const price=total();
   if(!done&&price!==f.total&&!confirm("Aggiornare l’importo concordato del lavoro a "+cash(price)+"? I pagamenti registrati resteranno invariati."))return;
@@ -641,7 +673,7 @@ document.addEventListener("click",async e=>{
     else{
      localStorage.setItem(key,"on");
      if(window.Notification&&navigator.serviceWorker){
-      if(await Notification.requestPermission()==="granted")await navigator.serviceWorker.register("./sw.js?v=ii-20261219-11");
+      if(await Notification.requestPermission()==="granted")await navigator.serviceWorker.register("./sw.js?v=ii-20261219-13");
       else notify("Permesso negato. Consulta gli avvisi nella Panoramica.");
      }else notify("Notifiche non disponibili qui. Usa il calendario.");
     }
@@ -650,6 +682,7 @@ document.addEventListener("click",async e=>{
   }
  }catch(err){alert(err.name==="NotAllowedError"?"Verifica annullata o non disponibile.":err.message);}finally{if(!b.closest(".sPhotoTools"))b.disabled=false;}
 });
+Object.assign(officina,{panel,rate:laborRate,openSite:site,month:()=>officina.monthly(panel,entries,laborRate())});
 window.addEventListener("igea:render",refresh);window.addEventListener("igea:quotes",()=>{renderPlan();alerts();});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
 setInterval(alerts,60000);

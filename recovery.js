@@ -3,7 +3,7 @@
 "use strict";
 const specs={
  clients:["Cliente","clientName clientPhone clientEmail clientAddress clientCity clientNotes"],
- appointments:["Appuntamento","appointmentClient appointmentClientId appointmentDate appointmentTime appointmentNotes jobValue jobAdvance"],
+ appointments:["Appuntamento","appointmentClient appointmentClientId appointmentDate appointmentTime opDuration opTravel appointmentNotes jobValue jobAdvance"],
  expenses:["Movimento","expenseClient expenseAppointment expenseDescription expenseAmount expenseDate expenseCategory expenseNotes"],
  quotes:["Preventivo","quoteClient quoteDate quoteValidity quoteSubject quoteNotes offerKind offerOff offerVat offerAdvance offerPhone"]
 };
@@ -73,7 +73,7 @@ function resume(key){
  const missing=[];
  for(const id of fields(k)){
   if(id==="expenseAppointment")refreshExpenseJobs();
-  const el=$(id);el.value=f[id]??"";
+  const el=$(id);el.value=f[id]??(id==="opDuration"?60:id==="opTravel"?0:"");
   if(f[id]&&el.tagName==="SELECT"&&!el.value)missing.push(id);
  }
  if(k==="quotes")window.quoteRecovery.restore(d);

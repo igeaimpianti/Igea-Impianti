@@ -1,0 +1,67 @@
+@media screen{
+#opCards{display:block;margin:0}
+#opCards .opBlock{min-width:0;margin-bottom:16px}
+#opCards .field{display:block;margin:0;height:100%}
+#opCards .opBlock[hidden],#opLive[hidden]{display:none!important}
+.opNav,.opGrid,.opPlan,.opBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 16px}
+.opNav{grid-template-columns:1.25fr 1fr}
+#dashboard .opNav .sButton{font-size:13px;min-height:44px;padding:8px 4px}
+#dashboard .sOfficeSearch{margin-bottom:0}
+#opLive,.opBtns button:only-child,#opClock .opBtns button:last-child{grid-column:1/-1}
+body #opLive,body #opClock button[data-op=start],body #opClock button[data-op=finish],body #opClock button[data-op=resume],body #opList+.opBtns button[data-op=save]{background:#e8d4af!important;color:#191715!important;border-color:#ecdab9}
+body #opClock button[data-op=cancel]{color:#e4b7aa;background:none;border:none}
+#opClock,.opMonth{border:1px solid #454342;border-radius:20px;padding:18px;text-align:center;background:radial-gradient(ellipse at top right,#3d3932,transparent 65%),#19191b;margin:0 0 14px}
+#opClock output,.opMonth strong{display:block;font-weight:500;letter-spacing:-.04em;font-size:clamp(28px,8vw,42px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#opClock .opBtns{margin-bottom:0}
+.opMonth{margin-top:16px;text-align:left}
+.opMonth span,.opHelp{color:#d1ccc5;font-size:12px}
+.opMonth strong{margin:6px 0}
+.opTable{display:grid;grid-template-columns:1.15fr repeat(3,minmax(0,1fr));font-size:clamp(11px,3vw,14px);line-height:1.45;font-variant-numeric:tabular-nums}
+.opTable>*{padding:10px 2px;border-bottom:1px solid #ffffff20;overflow-wrap:anywhere}
+.opTable b{text-align:right;font-weight:550}
+.opTable b:first-child{text-align:left}
+.opTable>*:nth-last-child(-n+4),.opTable>*:nth-child(-n+4){color:#ead0a5}
+.opRow{display:flex;align-items:center;gap:6px;border-bottom:1px solid #363538;padding:10px 0}
+body .studioDialog .opRow label{display:flex;align-items:center;gap:8px;flex:1;margin:0;line-height:1.4;font-size:14px}
+body .opRow input[type=checkbox]{width:21px;height:21px;min-height:21px;flex:none;margin:0}
+body .opRow button{background:#29292c;color:#f9f6f1;border-radius:12px;width:44px;font-size:19px;padding:4px}
+.opRow button:disabled{opacity:.32}
+body .opTools .opGrid button{min-height:66px;display:flex;gap:8px;flex-direction:column;font-size:14px}
+body .opWarn,body .sSlot small.opWarn{color:#ffcca0;white-space:normal;line-height:1.45;font-size:13px}
+.opWarn:not(:empty){border-left:2px solid #edbb83;margin:9px 0;padding-left:9px}
+body #moreMenu{background:#19191bf9;max-height:calc(100dvh - 118px - env(safe-area-inset-bottom) - env(safe-area-inset-top));overflow:auto;padding:17px;border-radius:24px;border:1px solid #474541;box-shadow:0 12px 54px #0009}
+body #moreMenu h2{font:24px Georgia,serif;letter-spacing:-.03em}
+body #moreMenu>button{margin-top:6px;border:1px solid #353535;border-radius:14px;background:#222224;color:#f6f4f0;font-size:14px;padding:12px 14px}
+#moreMenu>button svg{color:#e1c89d}
+}
+@media screen and (min-width:900px){
+#opCards.opPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+#opCards .opBlock{grid-column:1/-1}
+#opCards.opPair :is(.op-next,.op-quick){grid-column:auto}
+.opNav{max-width:500px}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+@keyframes opEnter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+body #moreMenu:not(.hidden),.studioDialog[open] .sBody,body .modal:not(.hidden) .igea-detail,.opBlock:not([hidden]){animation:opEnter .2s ease-out}
+body :is(.sButton,.quick-grid button,.mobile-nav button,#moreMenu button){transition:background-color .16s,transform .15s}
+body :is(.sButton,.quick-grid button,.mobile-nav button,#moreMenu button):active{transform:scale(.97)}
+}
+@media screen{
+body .studioDialog>.sBar{background:#1b1b1d;border-bottom-color:#393836}
+body .studioDialog>.sBar h2{font-size:22px}
+body .opTools .opGrid button{min-height:76px}
+body .opTools .opGrid button svg{flex:none}
+body #sSiteMoney .sMetrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+body #sSiteMoney .sMetrics>div{padding:9px 6px;overflow-wrap:anywhere}
+body #sSiteMoney .sMetrics small{font-size:11px}
+body #sSiteMoney .sMetrics b{font-size:13px}
+}
+@media screen{
+body #sSiteMoney .sMetrics>div:last-child{grid-column:auto}
+body #sSiteMoney .sMetrics small{overflow-wrap:anywhere}
+body #sSiteMoney .sMetrics b{font-variant-numeric:tabular-nums}
+}
+@media screen and (max-width:355px){
+body #sSiteMoney .sMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+body #sSiteMoney .sMetrics>div:last-child{grid-column:1/-1}
+}

@@ -38,7 +38,7 @@ async function registerNotificationDevice(){
        Notification.permission !== "granted" || !currentUser) return false;
 
     notificationRegistration =
-        await navigator.serviceWorker.register("./sw.js?v=ii-20261219-12");
+        await navigator.serviceWorker.register("./sw.js?v=ii-20261219-13");
     await navigator.serviceWorker.ready;
 
     let subscription =
@@ -1530,6 +1530,7 @@ async function saveAppointment(){
     if(!$("jobValue").checkValidity()||!$("jobAdvance").checkValidity()||advance>value){
         alert("Controlla importo e acconto ricevuto. L’acconto non può superare il totale.");return;
     }
+    const opPlan=officina.review(date,$("appointmentTime").value);if(!opPlan)return;
     if(advance&&!confirm("Registrare anche "+money(advance)+" come acconto già incassato oggi?"))return;
 const payload = {
 
@@ -1569,6 +1570,7 @@ const payload = {
     if(error||!data?.appointment){
         const check=await supabaseClient.from("appointments").select("id").eq("id",jobId).maybeSingle();
         if(check.data){
+            officina.storePlan(jobId,opPlan);
             window.workCopy?.done("appointments");
             resetAppointmentForm();
             await loadDatabase();
@@ -1578,6 +1580,7 @@ const payload = {
         return;
     }
     window.workCopy?.done("appointments");
+    officina.storePlan(data.appointment.id,opPlan);
     appointments.push(data.appointment);
     if(data.advance)expenses.unshift(data.advance);
     if(taskId)workTasks=workTasks.filter(t=>String(t.id)!==String(taskId));
@@ -1991,6 +1994,7 @@ function editProgrammedAppointment(id){
         <label>Ora</label>
         <input id="editAppointmentTime" type="time" value="${escapeHTML((appointment.time || "").slice(0,5))}">
 
+        ${officina.editFields(id)}
         <label>Note</label>
         <textarea id="editAppointmentNotes" placeholder="Note appuntamento">${escapeHTML(appointment.notes || "")}</textarea>
 
@@ -2022,6 +2026,7 @@ async function saveProgrammedAppointmentEdit(id){
     if(!clientId){ alert("Seleziona il cliente."); return; }
     if(!date){ alert("Inserisci la data."); return; }
 
+    const opPlan=officina.review(date,time,id);if(!opPlan)return;
     const {data,error} = await supabaseClient
         .from("appointments")
         .update({client_id:clientId,date,time,notes})
@@ -2034,6 +2039,7 @@ async function saveProgrammedAppointmentEdit(id){
         return;
     }
 
+    officina.storePlan(id,opPlan);
     appointments = appointments.map(
         item => String(item.id) === String(id) ? data : item
     );
@@ -2046,6 +2052,7 @@ async function saveProgrammedAppointmentEdit(id){
 
 
 async function deleteProgrammedAppointment(id){
+    if(officina.active(id))return alert("Ferma prima il cronometro nella scheda Cantiere.");
 
     const appointment = appointments.find(
         item => String(item.id) === String(id)
@@ -2123,6 +2130,7 @@ function bindCompletionDraft(id){
     ["singlePaymentBtn","installmentPaymentBtn"].forEach(name=>$(name)?.addEventListener("click",save));
 }
 function completeAppointment(id){
+    if(officina.active(id))return alert("Ferma prima il cronometro nella scheda Cantiere.");
 
     const appointment =
         appointments.find(
@@ -3711,6 +3719,7 @@ async function deleteCompletedAppointment(id){
 ===================================================== */
 
 function resetAppointmentForm(){
+    window.officina?.reset();
     window.workCopy?.detach("appointments");
     pendingWorkTaskId=null;
     $("jobValue").value=$("jobAdvance").value="";

@@ -11,14 +11,15 @@ const info=a=>saved()[a.id]||{};
 function hourlyLabor(){const h=window.jobStore?.get("settings-labor-v1")?.hourly;return typeof h==="number"&&Number.isFinite(h)&&h>=0?h:15;}
 function laborCost(h){return Math.round(Math.max(0,Number(h)||0)*hourlyLabor()*100)/100;}
 function stats(a,f,h){
+ h=Number(h||0)+(window.officina?.accuracy(info(a).days||[])||0);
  const cost=laborCost(h),margin=f.total-f.expenses-cost;
- return `<div class="profit"><div>Margine previsto<b class="${margin<0?"loss":""}">${f.total?money(margin):"Da definire"}</b></div><div>Per ora<b>${h>0&&f.total?money(margin/h):"—"}</b></div><div>Cassa<b>${money(f.net)}</b></div></div><div class="proLine">Manodopera · ${money(hourlyLabor())}/ora<b>${money(cost)}</b></div>`;
+ return `<div class="proLine">Resa oraria prima della manodopera<b>${h>0&&f.total?money((f.total-f.expenses)/h):"—"}</b></div><div class="profit"><div>Margine previsto<b class="${margin<0?"loss":""}">${f.total?money(margin):"Da definire"}</b></div><div>Margine/h<b>${h>0&&f.total?money(margin/h):"—"}</b></div><div>Cassa<b>${money(f.net)}</b></div></div><div class="proLine">Manodopera · ${money(hourlyLabor())}/ora<b>${money(cost)}</b></div>`;
 }
 window.igeaMargin=(a,f,mini=false)=>{
  const data=info(a),id=esc(a.id);
  const pct=a.status==="completato"?100:Number(data.progress||0);
- const project=`<div class="sProgress"><div class="sBar"><b>${pct}% completato</b><button class="sButton" data-studio="site" data-target="${id}">Cantiere ›</button></div><progress max="100" value="${pct}"></progress></div>`;
- if(mini)return `${project}<div class="proLine">Margine previsto <b>${f.total?money(f.total-f.expenses-laborCost(data.hours)):"—"}</b></div>`;
+ const project=`<div class="sProgress"><div class="sBar"><b>${pct}% completato</b><button class="sButton" data-studio="site" data-target="${id}">Apri cantiere ›</button></div><progress max="100" value="${pct}"></progress></div>`;
+ if(mini)return `${project}<div class="proLine">Margine previsto <b>${f.total?money(f.total-f.expenses-laborCost(Number(data.hours||0)+(window.officina?.accuracy(data.days||[])||0))):"—"}</b></div>`;
  const groups=new Map();
  for(const x of f.jobMovements.filter(x=>x.type!=="income")){
   const label=x.category||"Altre spese";groups.set(label,(groups.get(label)||0)+Number(x.amount));
@@ -27,7 +28,7 @@ window.igeaMargin=(a,f,mini=false)=>{
  ${Array.from(groups,([k,v])=>`<div class="proLine">${esc(k)}<b>${money(v)}</b></div>`).join("")}
  <div id="marginStats">${stats(a,f,data.hours)}</div>
  <small>Margine = importo concordato meno spese e manodopera. Cassa = incassato meno spese. IVA non scorporata, prima di imposte e costi generali.</small>
- <label>Ore lavorate<input id="proHours" type="number" step=".01" min="0" value="${esc(data.hours||"")}" data-hours="${id}"></label>
+ <label>Ore totali, viaggio incluso<input id="proHours" type="number" step=".01" min="0" value="${esc(data.hours||"")}" data-hours="${id}"></label>
  <div class="proFields"><label>Manutenzione<input type="date" id="serviceDue" value="${esc(data.service||"")}"></label><label>Fine garanzia<input type="date" id="warrantyDue" value="${esc(data.warranty||"")}"></label></div>
  <small><span data-sync-status>${esc(jobStore.status())}</span></small>
  <div class="proBar"><button class="secondary" data-hours-save="${id}">Salva dati</button><button class="secondary" data-cost="${id}">Aggiungi spesa</button></div>
