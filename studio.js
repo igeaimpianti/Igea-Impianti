@@ -74,7 +74,7 @@ function dashboardPlan(key){
  const now=today();
  const planned=appointments.filter(a=>a.status==="programmato"&&a.date);
  const pending=payments.filter(p=>p.due_date&&getPaymentStatus(p)!=="pagato");
- const rows=(label)=>planned.filter(a=>a.date===label).map(a=>({kind:"appointment",id:a.id,label:clientName(a.client_id),detail:formatDate(a.date)+(a.time?" · "+a.time.slice(0,5):"")}));
+ const rows=(label)=>planned.filter(a=>a.date===label).sort((a,b)=>(a.time||"25").localeCompare(b.time||"25")).map(a=>({kind:"appointment",id:a.id,label:clientName(a.client_id),detail:formatDate(a.date)+(a.time?" · "+a.time.slice(0,5):"")}));
  const stock=planned.filter(a=>a.date>=now&&String(jobStore.get(a.id).materialsToBuy||"").trim()).map(a=>({kind:"materials",id:a.id,label:clientName(a.client_id),detail:jobStore.get(a.id).materialsToBuy}));
  const callbacks=deadlines().filter(x=>x.kind==="quote"&&x.date<=shift(now,3)).map(x=>({kind:"quote",id:x.record,label:x.title,detail:formatDate(x.date)}));
  const receipts=days=>pending.filter(p=>p.due_date>=now&&p.due_date<=shift(now,days-1)).sort((a,b)=>a.due_date.localeCompare(b.due_date)).map(p=>({kind:"payment",id:p.id,label:clientName(p.client_id||byId(appointments,p.appointment_id)?.client_id),detail:formatDate(p.due_date)+" · "+cash(Number(p.amount||0)),value:Number(p.amount||0)}));
@@ -88,7 +88,7 @@ function renderPlan(){
  const plans=dashboardPlan(),keys=Object.keys(plans);
  el.innerHTML='<h2>Pianifica il tuo lavoro</h2><div class="grid2">'+keys.map(key=>{
   const [title,rows,amount]=plans[key];
-  return button(esc(title)+" · "+esc(amount?cash(rows.reduce((n,r)=>n+r.value,0)):rows.length)+" ›","planList",key);
+  return button('<span>'+esc(title)+'</span><b>'+esc(amount?cash(rows.reduce((n,r)=>n+r.value,0)):rows.length)+' ›</b>',"planList",key);
  }).join("")+'</div>';
 }
 function showPlan(key){
@@ -178,7 +178,7 @@ function changeDate(b){
 }
 
 
-const DEFAULT_LABOR_RATE=12.50;
+const DEFAULT_LABOR_RATE=15;
 function laborRate(){
  const saved=jobStore.get("settings-labor-v1").hourly;
  return typeof saved==="number"&&Number.isFinite(saved)&&saved>=0?saved:DEFAULT_LABOR_RATE;
@@ -218,7 +218,29 @@ function site(a){
  }
  draw();$("sBase").oninput=$("sProgress").oninput=draw;
  let saving=false,dirty=false;
- d.oninput=()=>dirty=true;
+ const localKey="igea.site.1."+currentUser.id+"."+a.id;
+ const inputs=()=>Array.from(d.querySelectorAll("textarea[id],input[id]:not([type=file])"));
+ const msg=$("sSiteNote"),tip=msg.textContent;
+ function stash(){
+  dirty=true;
+  const record={at:Date.now(),version:db.change,price:f.total,extras,
+   days:days.map(({files,...v})=>v),fields:Object.fromEntries(inputs().map(x=>[x.id,x.value]))};
+  try{localStorage.setItem(localKey,JSON.stringify(record));msg.textContent="Bozza su questo dispositivo · foto da riselezionare. "+tip;}
+  catch{msg.textContent="Copia locale non riuscita. Salva il cantiere prima di uscire.";}
+ }
+ try{
+  const prev=JSON.parse(localStorage.getItem(localKey)||"null");
+  if(prev&&Date.now()-prev.at<2592000000){
+   if(prev.version===db.change&&prev.price===f.total){
+    if(confirm("Riprendere la bozza del cantiere? Le foto non caricate vanno riselezionate.")){
+     extras=prev.extras;days=prev.days;
+     for(const el of inputs())if(Object.hasOwn(prev.fields,el.id))el.value=prev.fields[el.id];
+     dirty=true;draw();
+    }
+   }else msg.textContent="Il cantiere è cambiato dopo l’ultima bozza. Sono visibili i dati salvati.";
+  }else if(prev)localStorage.removeItem(localKey);
+ }catch{}
+ d.oninput=stash;
  d.oncancel=e=>{if(saving||(dirty&&!confirm("Uscire senza salvare il cantiere?")))e.preventDefault();};
  d.querySelector("[data-exit]").onclick=()=>{if(!saving&&(!dirty||confirm("Uscire senza salvare il cantiere?")))d.close();};
  function addExtra(){
@@ -247,7 +269,7 @@ function site(a){
    }
    default:return;
   }
-  dirty=true;draw();
+  dirty=true;draw();stash();
  });
  $("sCommit").onclick=async()=>{
   if(saving||!$("sBase").reportValidity())return;
@@ -264,15 +286,16 @@ function site(a){
     const result=await galleryUpload(day.files,album,a.id);
     day.paths.push(...result.uploaded.map(x=>x.path));
     day.files=day.files.filter(file=>!result.uploaded.some(u=>u.file===file));
-    if(result.errors.length)throw Error(result.errors.join(" · "));
+    stash();if(result.errors.length)throw Error(result.errors.join(" · "));
    }
    if(!done&&price!==f.total&&Number(a.amount)!==price){
     const req=supabaseClient.from("appointments").update({amount:price}).eq("id",a.id).eq("status","programmato");
-    const result=await (a.amount==null?req.is("amount",null):req.eq("amount",a.amount)).select("id,amount").single();
+    const result=await (a.amount==null?req.is("amount",null):req.eq("amount",a.amount)).select("id,amount,updated_at").single();
     if(result.error||!result.data)throw Error("Importo non aggiornato. Controlla la rete o eventuali modifiche da un altro dispositivo.");
-    a.amount=result.data.amount;
+    a.amount=result.data.amount;a.updated_at=result.data.updated_at;
    }
    jobStore.write(a.id,{base:Number($("sBase").value),progress:Number($("sProgress").value),extras,materialsToBuy:$("sMaterials").value.trim(),hours:hours(),days:days.map(({files,...v})=>v)});
+   try{localStorage.removeItem(localKey)}catch{}
    d.close();renderAll();window.studioOpenJob(a.id);notify("Cantiere salvato sul dispositivo.");
   }catch(err){alert(err.message);draw();}finally{d.inert=false;saving=false;}
  };
@@ -357,7 +380,7 @@ window.studioGallery=(album,items,grid)=>{
  draw();
 };
 function clientExtras(c){
- const id=String(c.id),jobs=appointments.filter(x=>String(x.client_id)===id),jobIds=new Set(jobs.map(x=>String(x.id)));
+ const id=String(c.id),jobs=appointments.filter(x=>String(x.client_id)===id).sort((a,b)=>String(b.date).localeCompare(String(a.date))),jobIds=new Set(jobs.map(x=>String(x.id)));
  const belongs=x=>String(x.client_id)===id||jobIds.has(String(x.appointment_id));
  const quotes=window.studioQuotes().filter(belongs),docs=jobDocuments.filter(belongs);
  const income=payments.filter(p=>belongs(p)&&getPaymentStatus(p)==="pagato").reduce((v,p)=>v+Number(p.amount),0)+expenses.filter(x=>belongs(x)&&x.type==="income").reduce((v,x)=>v+Number(x.amount),0);
@@ -369,6 +392,7 @@ function clientExtras(c){
  const box=document.createElement("div");
  box.className="sCustomer";
  box.innerHTML=`<div class="sMetrics">${mini("Lavori conclusi",completed.length)}${mini("Incassato",cash(income))}${mini("Da incassare",cash(credit))}</div>
+ ${line("Valore lavori conclusi",cash(completed.reduce((n,a)=>n+getJobFinancials(a).total,0)))}
  <div class="sBar">${validTel?'<a class="sButton" href="tel:'+esc(tel)+'">Chiama</a><a class="sButton" href="https://wa.me/'+esc(wa)+'" rel="noopener noreferrer" target="_blank">WhatsApp</a>':""}</div>
  <details><summary>Garanzie e manutenzioni · ${service.length}</summary>${service.map(x=>'<button type="button" class="dueRow" data-due="'+x.kind+'" data-record="'+esc(x.record)+'"><span><strong>'+esc(x.title.split(" · ")[0])+'</strong><small>'+esc(formatDate(x.date))+'</small></span><i aria-hidden="true">›</i></button>').join("")||empty("Nessuna scadenza registrata.")}</details>
  <details><summary>Lavori e cantieri · ${jobs.length}</summary>${jobs.map(a=>`<button class="sSlot" data-job-id="${esc(a.id)}"><b>${formatDate(a.date)}</b><span>${esc(jobDisplayTitle(a,c))}</span><i>›</i></button>`).join("")}</details>
@@ -452,7 +476,7 @@ function openOfficeSearch(){
   const match=(kind,label,details,open)=>{
    if(tokens.every(word=>norm([kind,label,details].join(" ")).includes(word)))rows.push({kind,label,open});
   };
-  clients.forEach(c=>match("Cliente",c.name,c.city,()=>window.clientHistory(c.id)));
+  clients.forEach(c=>match("Cliente",c.name,[c.city,c.email,c.phone,c.address].join(" "),()=>window.clientHistory(c.id)));
   appointments.forEach(a=>match("Lavoro",jobDisplayTitle(a,findClient(a.client_id)),clientName(a.client_id)+" "+cashSearch(a.amount),()=>window.studioOpenJob(a.id)));
   expenses.forEach(x=>match(x.type==="income"?"Entrata":"Spesa",x.description||"Movimento",clientName(x.client_id)+" "+cashSearch(x.amount)+" "+(x.category||""),b=>openRecord("movement",x.id,b)));
   payments.forEach(x=>match("Pagamento",clientName(x.client_id||byId(appointments,x.appointment_id)?.client_id),cashSearch(x.amount)+" "+(x.due_date||""),b=>openRecord("payment",x.id,b)));
@@ -466,7 +490,7 @@ function openOfficeSearch(){
  input.addEventListener("input",draw);draw();input.focus();
 }
 const officeSearch=document.createElement("button");
-officeSearch.type="button";officeSearch.className="sButton sOfficeSearch";officeSearch.textContent="Cerca cliente, lavoro, importo o preventivo";
+officeSearch.type="button";officeSearch.className="sButton sOfficeSearch";officeSearch.innerHTML=$("finder").querySelector("svg").outerHTML+"<span>Cerca clienti, lavori, importi e preventivi</span>";
 officeSearch.onclick=openOfficeSearch;
 $("dashboard").querySelector(".page-heading").after(officeSearch);
 $("appointmentsComposer").insertAdjacentHTML("beforebegin",'<section id="sCalendar" class="sPanel"></section>');
@@ -617,7 +641,7 @@ document.addEventListener("click",async e=>{
     else{
      localStorage.setItem(key,"on");
      if(window.Notification&&navigator.serviceWorker){
-      if(await Notification.requestPermission()==="granted")await navigator.serviceWorker.register("./sw.js?v=20261219-3");
+      if(await Notification.requestPermission()==="granted")await navigator.serviceWorker.register("./sw.js?v=ii-20261219-11");
       else notify("Permesso negato. Consulta gli avvisi nella Panoramica.");
      }else notify("Notifiche non disponibili qui. Usa il calendario.");
     }

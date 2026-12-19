@@ -8,7 +8,7 @@ function put(id,v){
  catch(e){alert(e.message);return false;}
 }
 const info=a=>saved()[a.id]||{};
-function hourlyLabor(){const h=window.jobStore?.get("settings-labor-v1")?.hourly;return typeof h==="number"&&Number.isFinite(h)&&h>=0?h:12.50;}
+function hourlyLabor(){const h=window.jobStore?.get("settings-labor-v1")?.hourly;return typeof h==="number"&&Number.isFinite(h)&&h>=0?h:15;}
 function laborCost(h){return Math.round(Math.max(0,Number(h)||0)*hourlyLabor()*100)/100;}
 function stats(a,f,h){
  const cost=laborCost(h),margin=f.total-f.expenses-cost;

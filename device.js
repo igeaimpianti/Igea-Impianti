@@ -33,7 +33,7 @@ function lock(id){
  if(!id||!record(id))return Promise.resolve();
  if(pending)return pending;
  const d=document.createElement("dialog");d.id="deviceLock";
- d.innerHTML='<div><img src="assets/igea-mark.svg" width="46" alt=""><h2>IGEA IMPIANTI</h2><p>Schermata bloccata</p><button class="primary">Sblocca con il dispositivo</button><button class="secondary">Esci e accedi con password</button></div>';
+ d.innerHTML='<div><img src="assets/igea-ii-180.png" width="46" alt=""><h2>IGEA IMPIANTI</h2><p>Schermata bloccata</p><button class="primary">Sblocca con il dispositivo</button><button class="secondary">Esci e accedi con password</button></div>';
  document.body.append(d);d.oncancel=e=>e.preventDefault();
  d.onkeydown=e=>e.stopPropagation();d.showModal();
  pending=new Promise(resolve=>{

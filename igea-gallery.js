@@ -66,15 +66,18 @@ async function galleryRender(){
  const grid=ge("galleryGrid");
  const viewable=[];
  if(!photos.length){grid.innerHTML='<p class="gallery-empty">Carica le prime foto di questo album.</p>';return;}
- const links=await gallerySign(photos.map(p=>p.storage_path),live);
+ for(let offset=0;offset<photos.length;offset+=36){
+ const batch=photos.slice(offset,offset+36);
+ const links=await gallerySign(batch.map(p=>p.storage_path),live);
  if(!live())return;
- for(const p of photos){
+ for(const p of batch){
  const data={signedUrl:links.get(p.storage_path)};
  if(!data.signedUrl)continue;
  const box=document.createElement("div");box.className="gallery-photo gallery-tile";
- const img=document.createElement("img");const raw=galleryIsRaw(p.name);if(raw){img.alt="Originale RAW";img.style.display="none";const label=document.createElement("div");label.className="gallery-raw-label";label.textContent="📷 RAW · "+p.name;box.append(label);}else{img.src=data.signedUrl;img.alt=p.name;img.loading="lazy";img.decoding="async";img.fetchPriority="low";}const photoIndex=viewable.push({url:data.signedUrl,name:p.name,raw,id:p.id,storagePath:p.storage_path})-1;
+ const img=document.createElement("img");const raw=galleryIsRaw(p.name);if(raw){img.alt="Originale RAW";img.style.display="none";const label=document.createElement("div");label.className="gallery-raw-label";label.textContent="📷 RAW · "+p.name;box.append(label);}else{img.alt=p.name;img.loading=viewable.length<6?"eager":"lazy";img.decoding="async";img.fetchPriority=viewable.length<3?"high":"low";img.src=data.signedUrl;}const photoIndex=viewable.push({url:data.signedUrl,name:p.name,raw,id:p.id,storagePath:p.storage_path})-1;
  img.onclick=()=>galleryShowViewer(viewable,photoIndex);img.tabIndex=0;img.setAttribute("role","button");img.setAttribute("aria-label","Apri "+(p.name||"foto"));img.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();galleryShowViewer(viewable,photoIndex);}};if(raw)box.querySelector(".gallery-raw-label").onclick=()=>galleryShowViewer(viewable,photoIndex);
  box.append(img);grid.append(box);
+ }
  }
  if(live()&&viewable.length)window.studioGallery(album,viewable,grid);
 }

@@ -361,9 +361,9 @@ window.renderNextAppointment=function(){
  const a=future()[0],c=a&&findClient(a.client_id);
  byId('nextAppointmentCard').innerHTML=a?
  '<div class="dispatchHint">PROSSIMO INTERVENTO</div><strong>'+esc(label(a))+'</strong><h2>'+esc(c?.name||'Cliente')+'</h2><p>'+esc(jobName(a))+'</p><small>'+esc(address(c))+'</small><div class="fieldActions"><button data-job-id="'+esc(a.id)+'">Apri lavoro</button>'+contact(c)+'</div>':
- '<div class="dispatchHint">AGENDA</div><h2>Nessun intervento in arrivo</h2><div class="fieldActions"><button data-new="appointments">Pianifica un intervento</button></div>';
+ '<div class="dispatchHint">AGENDA</div><h2>Agenda libera</h2><div class="fieldActions"><button data-new="appointments">Pianifica intervento</button></div>';
  const day=today(),all=planned();
- byId('priorities').innerHTML=priority('day','In agenda oggi',all.filter(x=>x.date===day).length)+priority('old','Impegni passati aperti',all.filter(x=>x.date<day).length)+priority('late','Rate scadute',money(overdue().reduce((n,p)=>n+Number(p.amount||0),0)));
+ byId('priorities').innerHTML=priority('day','Oggi',all.filter(x=>x.date===day).length)+priority('old','Da chiudere',all.filter(x=>x.date<day).length)+priority('late','Rate scadute',money(overdue().reduce((n,p)=>n+Number(p.amount||0),0)));
 };
 function result(attr,id,name,desc){
  return '<button data-'+attr+'="'+esc(id)+'"><span><b>'+esc(name)+'</b><small>'+esc(desc)+'</small></span>'+icon('chevron')+'</button>';
