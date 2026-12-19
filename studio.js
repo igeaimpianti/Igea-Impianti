@@ -552,7 +552,7 @@ function openRecord(kind,id,source){
   title=dateField?(kind==="service"?"Manutenzione":"Fine garanzia"):"Appuntamento";
   const c=findClient(job.client_id);
   body=`<div class="sHero"><h3>${esc(clientName(job.client_id))}</h3><p>${esc(jobDisplayTitle(job,c))}</p>
-  ${line(title,formatDate(dateField?jobStore.get(job.id)[dateField]:job.date)+(!dateField&&job.time?" · "+job.time.slice(0,5):""))}
+  ${line(title,formatDate(dateField?jobStore.get(job.id)[kind]:job.date)+(!dateField&&job.time?" · "+job.time.slice(0,5):""))}
   ${c?.address?line("Indirizzo",[c.address,c.city].filter(Boolean).join(", ")):""}</div>
   ${action(dateField?"Gestisci scadenza":"Scheda lavoro","job",()=>{
     leave();window.studioOpenJob(id);
