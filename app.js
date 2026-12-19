@@ -38,7 +38,7 @@ async function registerNotificationDevice(){
        Notification.permission !== "granted" || !currentUser) return false;
 
     notificationRegistration =
-        await navigator.serviceWorker.register("./sw.js?v=ii-20261219-14");
+        await navigator.serviceWorker.register("./sw.js?v=ii-20261219-15");
     await navigator.serviceWorker.ready;
 
     let subscription =
@@ -2366,9 +2366,8 @@ ${priorIncome(id)?`<p class="sub">Include ${money(priorIncome(id))} già incassa
         </div>
 
 
-        <label>
-            Pagamento ricevuto oggi?
-        </label>
+        <p class="sub hidden" id="completionDepositNote">L’acconto inserito sarà registrato come già incassato. Le rate successive restano da incassare.</p>
+        <label id="completionReceiptLabel" for="paymentReceived">Hai già incassato il saldo?</label>
 
         <select
             id="paymentReceived"
@@ -2460,10 +2459,35 @@ ${priorIncome(id)?`<p class="sub">Include ${money(priorIncome(id))} già incassa
 }
 
 
+function installmentDate(firstDueDate, index){
+    const [year,month,day]=firstDueDate.split("-").map(Number);
+    const target=new Date(0);
+    target.setUTCFullYear(year,month+index,0);
+    const last=target.getUTCDate();
+    target.setUTCDate(Math.min(day,last));
+    return target.toISOString().slice(0,10);
+}
+function installmentDateLabel(firstDueDate,index){
+    const [y,m,d]=installmentDate(firstDueDate,index).split("-");
+    return [Number(d),Number(m),y].join("/");
+}
+function updateCompletionReceiptLabel(){
+    const select=$("paymentReceived"),label=$("completionReceiptLabel");
+    if(!select||!label)return;
+    const rates=completionPaymentType==="installments";
+    const hasDeposit=rates&&Number($("depositAmount")?.value||0)>0;
+    label.textContent=rates?"Hai già incassato la prima rata?":"Hai già incassato il saldo?";
+    label.classList.toggle("hidden",hasDeposit);
+    select.classList.toggle("hidden",hasDeposit);
+    select.options[0].textContent=rates?"No, la prima rata resta da incassare":"No, resta da incassare";
+    select.options[1].textContent=rates?"Sì, ho incassato la prima rata":"Sì, ho incassato il saldo";
+    $("completionDepositNote")?.classList.toggle("hidden",!hasDeposit);
+}
 function selectCompletionPaymentType(type){
 
     completionPaymentType =
         type;
+    updateCompletionReceiptLabel();
 
 
     $("singlePaymentBtn")
@@ -2644,6 +2668,7 @@ window.redistributeInstallments = function(){
 
 
 function updateInstallmentTotals(){
+    updateCompletionReceiptLabel();
 
     if(completionPaymentType !== "installments") return;
 
@@ -2733,19 +2758,12 @@ function updateInstallmentTotals(){
 
     inputs.forEach((input,index) => {
 
-        const due =
-            new Date(firstDate + "T00:00:00");
-
-        due.setMonth(
-            due.getMonth() + index
-        );
-
         const dueLabel =
             $(`installmentDue${index}`);
 
         if(dueLabel){
             dueLabel.textContent =
-                due.toLocaleDateString("it-IT");
+                installmentDateLabel(firstDate,index);
         }
     });
 
@@ -2768,6 +2786,7 @@ function updateInstallmentTotals(){
 
 
 function updateInstallmentSummary(forceRedistribute=false){
+    updateCompletionReceiptLabel();
 
     if(
         completionPaymentType !==
@@ -2864,26 +2883,13 @@ function updateInstallmentSummary(forceRedistribute=false){
             ) / 100;
 
 
-        const due =
-            new Date(
-                firstDate +
-                "T00:00:00"
-            );
-
-        due.setMonth(
-            due.getMonth() + i
-        );
-
-
         const dueLabel =
             $(`installmentDue${i}`);
 
         if(dueLabel){
 
             dueLabel.textContent =
-                due.toLocaleDateString(
-                    "it-IT"
-                );
+                installmentDateLabel(firstDate,i);
 
         }
 
@@ -3384,20 +3390,7 @@ async function confirmCompletion(id){
                 i++
             ){
 
-                const due =
-                    new Date(
-                        firstDate+
-                        "T00:00:00"
-                    );
-
-                due.setMonth(
-                    due.getMonth()+i
-                );
-
-
-                const dueDate =
-                    due.toISOString()
-                    .slice(0,10);
+                const dueDate = installmentDate(firstDate,i);
 
 
                 const firstInstallmentPaid =
