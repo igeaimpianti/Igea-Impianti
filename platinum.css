@@ -1,6 +1,6 @@
 /* IGEA · II */
 @media screen{
-:root,body[data-auth=ready]{--bg:#101011;--panel:#1b1b1e;--panel-soft:#232326;--surface:#19191c;--paper:#f6f5f2;--text:#f6f5f2;--muted:#b7b6ba;--quiet:#b7b6ba;--line:#333337;--edge:#37373b;--sky:#e5d3b3;--blue:#e8d4af;--gold:#e5d0aa;--green:#84dbc2;--red:#ffa8a8;--amber:#edcc91;accent-color:var(--gold);color-scheme:dark}
+:root,body[data-auth=ready]{--bg:#101011;--panel:#1b1b1e;--panel-soft:#232326;--surface:#19191c;--paper:#f6f5f2;--text:#f6f5f2;--muted:#b7b6ba;--quiet:#b7b6ba;--line:#262628;--edge:#262628;--sky:#e5d3b3;--blue:#e8d4af;--gold:#e5d0aa;--green:#84dbc2;--red:#ffa8a8;--amber:#edcc91;accent-color:var(--gold);color-scheme:dark}
 html,body,body[data-auth=ready]{background:#101011;color:var(--paper);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
 body :is(button,input,select,textarea,a){-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #efd6ab!important;outline-offset:3px}
@@ -15,12 +15,12 @@ body .header .breadcrumb .igea-header-home{margin:0!important;padding:0!importan
 body .sidebar-brand .ii-logo{width:156px;margin:0 auto}
 body .sidebar-brand{height:auto;min-height:88px;padding:0;margin:0 0 22px;background:transparent}
 body .header-tools{gap:9px;display:flex;align-items:center}
-.header-tools .icon-button,.ii-add{display:inline-grid;place-items:center;min-height:40px;width:40px;padding:0;border-radius:50%;border:1px solid #343438;background:#202023;color:#ececed}
+.header-tools .icon-button,.ii-add{display:inline-grid;place-items:center;min-height:40px;width:40px;padding:0;border-radius:50%;border:1px solid #262628;background:#202023;color:#ececed}
 .header-tools .ii-add{background:#f0ede7;color:#151518;border-color:#f0ede7}
 .header-tools .avatar,.avatar{color:#ebd6b1!important;background:#342e26!important;border-color:#564939!important}
 body .connection-state{font-size:11px;color:#c0c0c3}
 body .connection-state[data-state=ready] .status-dot{background:#8ad6b7;box-shadow:0 0 0 4px #7fcbab14}
-body .sidebar .nav button,body .sidebar .nav a,.mobile-nav button{color:#aaaab1}
+body .sidebar .nav button,body .sidebar .nav a,.mobile-nav button{color:#c2bfbb}
 body .nav button.active,body[data-auth=ready] .mobile-nav button.active,body .nav button:hover{background:#2b2926!important;color:#f5deb4!important;border-color:#484037!important}
 body .nav button.active svg,body .mobile-nav button.active svg{color:#f5deb4}
 body .nav-caption,.eyebrow,body .section-label,#todayLabel,.sLabel{color:#d2bc98!important;letter-spacing:.145em;font-size:10px;font-weight:650;text-transform:uppercase}
@@ -36,10 +36,10 @@ body[data-auth=ready] :is(.card,.sPanel,.composer,.proPanel,.igea-job-card,.sHer
 body[data-auth=ready] :is(.item,.quote-row,.sEntry,.sHero,.sSlot){background:#212124!important;border-color:#39393c!important}
 body :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea){background:#111113!important;color:#f5f4f2!important;border:1px solid #3e3d40!important;border-radius:12px!important;font:inherit;min-height:45px}
 body :is(input,textarea,select):focus{outline:0!important;box-shadow:0 0 0 3px #d4b37b24!important;border-color:#ccae7f!important}
-body :is(input,textarea)::placeholder{color:#95959d}
-body[data-auth=ready] :is(.muted,.sub,.sMuted,.page-heading p,.igea-job-top small,.sMetrics small,.sLine span,.proLine,.ledgerRow small,.igea-job-numbers span,.sEntry small, .sSlot span, .sHero small){color:#bab9bf}
+body :is(input,textarea)::placeholder{color:#b5b2ae}
+body[data-auth=ready] :is(.muted,.sub,.sMuted,.page-heading p,.igea-job-top small,.sMetrics small,.sLine span,.proLine,.ledgerRow small,.igea-job-numbers span,.sEntry small, .sSlot span, .sHero small){color:#c2bfbb}
 body[data-auth=ready] :is(.sBody label, .card label,.composer label,.modalbox label,.studioDialog label){color:#dbd9d6}
-body[data-auth=ready] :is(.sLine,.sBar,.proLine,.ledgerRow,.dueRow,.divider,.igea-detail-line,.igea-job-top,.sOfficeResults button,.composer summary){border-color:#39393e}
+body[data-auth=ready] :is(.sLine,.sBar,.proLine,.ledgerRow,.dueRow,.divider,.igea-detail-line,.igea-job-top,.sOfficeResults button,.composer summary){border-color:#3b3a3b}
 body .studioDialog::backdrop,dialog::backdrop,body .modal{background:#060607c9}
 body :is(.studioDialog,.modalbox){border:1px solid #464649;border-radius:20px}
 body[data-auth=ready] :is(.sMetrics>div,.profit>div,.sProgress,.igea-job-numbers>span,.proFields>div,.sDay,.sDays button,.sViews,.sView,.sSave,.sPhotoTools,.sOfficeResults button){background:#242427;border-color:#3e3e41}
@@ -49,7 +49,7 @@ body #resumeWork,body #networkNote{background:#292520;border-color:#5a4f3d;color
 body .ii-actions .sBody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 body .ii-actions .sBody button{display:flex;align-items:center;gap:8px;text-align:left;padding:13px;font-size:13px}
 .ii-actions svg{color:var(--gold);flex:none}
-body .sOfficeSearch{display:flex;align-items:center;text-align:left;gap:12px;width:100%;background:#19191c!important;border-color:#353538!important;color:#c3c2c7!important;font-size:14px;font-weight:400;min-height:49px!important;margin-bottom:17px;padding:12px 16px}
+body .sOfficeSearch{display:flex;align-items:center;text-align:left;gap:12px;width:100%;background:#19191c!important;border-color:#353538!important;color:#c2bfbb!important;font-size:14px;font-weight:400;min-height:49px!important;margin-bottom:17px;padding:12px 16px}
 .sOfficeSearch svg{width:19px;height:19px;color:#dad6d1;flex:none}
 #finder{display:none!important}
 .ii-work{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:stretch;gap:18px;margin:0 0 19px}
@@ -57,7 +57,7 @@ body .sOfficeSearch{display:flex;align-items:center;text-align:left;gap:12px;wid
 .ii-work .dispatch{display:flex;flex-direction:column;gap:0;height:100%;border-radius:21px;overflow:hidden;background:#212124;margin:0}
 #dashboard #nextAppointmentCard{position:relative;isolation:isolate;overflow:hidden;flex:1;background:linear-gradient(115deg,#faf9f5 4%,#e0dfdd 53%,#bcbbb7 100%);color:#171719;border:0;border-radius:0;padding:24px;min-height:168px}
 #nextAppointmentCard:after,.login-art:after{content:"";position:absolute;inset:0;pointer-events:none;background:url("assets/linee-ii.svg") right center/auto 115% no-repeat;z-index:-1;mask-image:linear-gradient(90deg,transparent 34%,#000 85%)}
-#dashboard #nextAppointmentCard .dispatchHint{font-size:10px;color:#4b4b50;letter-spacing:.16em;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+#dashboard #nextAppointmentCard .dispatchHint{font-size:10px;color:#3b3a3b;letter-spacing:.16em;margin:0 0 10px;display:flex;align-items:center;gap:8px}
 #nextAppointmentCard .dispatchHint:before{content:"";width:6px;height:6px;border-radius:50%;background:#947647;box-shadow:0 0 0 3px #8f693d1a}
 #dashboard #nextAppointmentCard h2,#dashboard #nextAppointmentCard strong{display:block;color:#111114;max-width:84%;font-weight:550;letter-spacing:-.045em;font-size:30px;line-height:1.1}
 #dashboard #nextAppointmentCard h2{font-size:21px;margin:6px 0 3px}
@@ -66,7 +66,7 @@ body .sOfficeSearch{display:flex;align-items:center;text-align:left;gap:12px;wid
 #dashboard #nextAppointmentCard .fieldActions :is(a,button){border-radius:11px;color:#18181b;background:#ffffffa8;border:1px solid #0002;min-height:42px;font-size:13px;padding:10px 14px}
 #dashboard #nextAppointmentCard .fieldActions :first-child{color:white;background:#171719;border-color:#171719}
 #dashboard #priorities{display:grid;grid-template-rows:auto;grid-template-columns:1fr 1.1fr 1.2fr;border:1px solid #39393b;border-top:0;border-radius:0 0 21px 21px;background:#1f1f22;padding:15px 0}
-#dashboard #priorities button{display:flex;align-items:flex-start;flex-direction:column;gap:7px;justify-content:space-between;padding:0 15px;min-width:0;border:0;border-left:1px solid #3b3b40;background:none;font-size:12px;color:#cbcad0;line-height:1.2}
+#dashboard #priorities button{display:flex;align-items:flex-start;flex-direction:column;gap:7px;justify-content:space-between;padding:0 15px;min-width:0;border:0;border-left:1px solid #3b3a3b;background:none;font-size:12px;color:#d8d5cf;line-height:1.2}
 #dashboard #priorities button:first-child{border:0}
 #dashboard #priorities b{margin:0;color:#f8f6f1;letter-spacing:-.025em;font-size:18px;font-weight:580;overflow-wrap:anywhere;white-space:normal;max-width:100%}
 #dashboard #priorities button:last-child b{color:#ebcea1}
@@ -75,9 +75,9 @@ body .sOfficeSearch{display:flex;align-items:center;text-align:left;gap:12px;wid
 .ii-tools{min-width:0}
 #dashboard .ii-tools h2,#sPlan h2{font-size:24px;margin:2px 0 12px}
 #dashboard .quick-grid{margin:0 0 10px;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#dashboard .quick-grid button{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:14px;position:relative;background:linear-gradient(140deg,#262629,#1c1c1f);border:1px solid #39393d;padding:15px;border-radius:16px;color:#f5f3ee;font-size:14px;font-weight:550}
+#dashboard .quick-grid button{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:14px;position:relative;background:linear-gradient(140deg,#262629,#1c1c1f);border:1px solid #3b3a3b;padding:15px;border-radius:16px;color:#f5f3ee;font-size:14px;font-weight:550}
 #dashboard .quick-grid button svg:first-child{width:22px;height:22px;color:var(--gold)}
-#dashboard .quick-grid button svg:last-child{display:block;position:absolute;top:15px;right:13px;color:#88888e;width:15px;height:15px}
+#dashboard .quick-grid button svg:last-child{display:block;position:absolute;top:15px;right:13px;color:#b5b2ae;width:15px;height:15px}
 #dashboard .quick-grid button span{flex-basis:auto}
 .ii-tools>.proBar{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:0}
 body .ii-tools>.proBar button.secondary{background:transparent;color:#d4d2d1;display:flex;align-items:center;justify-content:center;gap:7px;font-size:12px;padding:8px 4px}
@@ -129,7 +129,7 @@ body .header .breadcrumb .igea-header-home{width:120px}
 #sPlan .grid2{grid-template-columns:1fr}
 #sOverview .sMetrics .ledgerLink{padding:9px 5px}
 body[data-auth=ready] .mobile-nav{background:#141415fa!important;padding-top:7px}
-body .mobile-nav button:not(.active){color:#aaa9b0}
+body .mobile-nav button:not(.active){color:#c2bfbb}
 body .mobile-nav button.active:before{background:#e8d3b0}
 body[data-auth=ready] :is(input,select,textarea){font-size:16px}
 }
@@ -155,4 +155,22 @@ body #dashboard .dashboard-filter{display:flex;flex-direction:column;align-items
 #dashboard .period-controls{justify-content:space-between;width:100%;min-width:0}
 #dashboard .period-controls select{flex:1;min-width:0;min-height:44px}
 #dashboard #customRangeToggle{font-size:12px;min-height:44px;padding-inline:8px}
+}
+
+@media screen{
+body .quote-status-inviato{background:#433626;color:#f2d8af}
+body .quote-status-bozza{background:#343436;color:#e3e1dd}
+body .skip-link,body .brand-icon{color:#191817}
+body a:not([class]){color:#e6cfa9}
+body :is(input,textarea,select){caret-color:currentColor;accent-color:#dec39a}
+body ::selection{background:#efd7ad;color:#191715}
+body input::file-selector-button{background:#303032;color:#faf7f1;border:1px solid #525153;padding:8px 10px;border-radius:8px}
+}
+@media screen{
+body #sCalendar .sDays button[data-date][aria-pressed=false],body #sCalendar .sViews button[aria-pressed=false]{color:#e5e3df}
+body #sCalendar .sDays small{color:#b4b1ac}
+body #sCalendar .sDays button[data-date][aria-pressed=true]{background:#e8d4af!important;color:#191817!important}
+body #sCalendar .sDays button[aria-pressed=true] i{color:#3b4e43}
+body .legend-dot.income{background:#e4c795}
+body .legend-dot.expense{background:#92908e}
 }

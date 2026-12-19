@@ -1,31 +1,31 @@
 /* IGEA PRO · visual refinement 2026-11-09. Presentation only. */
-:root{--bg:#0b1120;--panel:#151f31;--panel-soft:#1b2940;--line:#2a3a53;--text:#f5f8ff;--muted:#a8b6ca;--blue:#4c9dff;--green:#53d7b2;--red:#ff8d9c;--amber:#ffd08b;--radius:20px}
-html,body{background:#0b1120}
-body{background:radial-gradient(ellipse 90% 48% at 85% -12%,#1b3864 0%,transparent 70%),#0b1120;color:var(--text)}
-.sidebar{background:linear-gradient(180deg,#111c2e,#0d1524);border-right-color:#27364e}
-header{background:#0b1424ef;border-bottom-color:#27364e}
-.brand-mark{background:linear-gradient(140deg,#61b8ff,#2468df);box-shadow:0 8px 22px #2879e533}
-.pro-label,.blueText{color:#91c8ff!important}
-.nav button.active{background:linear-gradient(95deg,#203d65,#1b304c);color:#c4e2ff;box-shadow:inset 3px 0 #62b6ff}
-.nav button:hover:not(.active),.sidebar-tools button:hover{background:#1c2c45}
-.primary{background:linear-gradient(120deg,#358ef5,#2866d9);border-color:#5fa9ff;box-shadow:0 5px 18px #2879e522}
-.primary:hover{background:linear-gradient(120deg,#50a5ff,#317de9)}
-.secondary{background:#22314a;border-color:#354d6e;color:#eef5ff}
-.secondary:hover{background:#2b4060}
-.card,.metric-card,.item,.quote-row{background:linear-gradient(155deg,#19263a,#141e30);border-color:#2b3d57;box-shadow:0 9px 28px #00000016}
-.balance-card{background:linear-gradient(130deg,#287cde,#174c9a 80%);border-color:#5aa5f5}
+:root{--bg:#111112;--panel:#1b1b1d;--panel-soft:#262628;--line:#3b3a3b;--text:#f6f4f0;--muted:#c2bfbb;--blue:#ead0a5;--green:#53d7b2;--red:#ff8d9c;--amber:#ffd08b;--radius:20px}
+html,body{background:#111112}
+body{background:radial-gradient(ellipse 90% 48% at 85% -12%,#382f23 0%,transparent 70%),#111112;color:var(--text)}
+.sidebar{background:linear-gradient(180deg,#1b1b1d,#111112);border-right-color:#262628}
+header{background:#111112ef;border-bottom-color:#262628}
+.brand-mark{background:linear-gradient(140deg,#ead0a5,#705737);box-shadow:0 8px 22px #70573733}
+.pro-label,.blueText{color:#ead0a5!important}
+.nav button.active{background:linear-gradient(95deg,#504331,#382f23);color:#f2dbb5;box-shadow:inset 3px 0 #ead0a5}
+.nav button:hover:not(.active),.sidebar-tools button:hover{background:#262628}
+.primary{background:linear-gradient(120deg,#ead0a5,#705737);border-color:#ead0a5;box-shadow:0 5px 18px #70573722}
+.primary:hover{background:linear-gradient(120deg,#ead0a5,#705737)}
+.secondary{background:#262628;border-color:#504331;color:#f6f4f0}
+.secondary:hover{background:#504331}
+.card,.metric-card,.item,.quote-row{background:linear-gradient(155deg,#262628,#1b1b1d);border-color:#3b3a3b;box-shadow:0 9px 28px #00000016}
+.balance-card{background:linear-gradient(130deg,#705737,#504331 80%);border-color:#ead0a5}
 .balance-card .balance-art{color:#ffffff12}
-.extra-summary .grid2{background:#142136;border-color:#30425d}
-.extra-summary .stat{border-color:#30425d}
-input,select,textarea{background:#101b2c;border-color:#354762;color:#f4f8ff}
-input:focus,select:focus,textarea:focus{border-color:#63b2ff;box-shadow:0 0 0 3px #4c9dff26}
-input::placeholder,textarea::placeholder{color:#94a5bd}
-label,.sub,.muted{color:#adbbcf}
-.text-button,a{color:#a6d3ff}
+.extra-summary .grid2{background:#1b1b1d;border-color:#3b3a3b}
+.extra-summary .stat{border-color:#3b3a3b}
+input,select,textarea{background:#1b1b1d;border-color:#3b3a3b;color:#f6f4f0}
+input:focus,select:focus,textarea:focus{border-color:#ead0a5;box-shadow:0 0 0 3px #ead0a526}
+input::placeholder,textarea::placeholder{color:#b5b2ae}
+label,.sub,.muted{color:#c2bfbb}
+.text-button,a{color:#f2dbb5}
 .status-dot{background:#53d7b2}
 .badge{border-radius:999px}
 button{transition:background .18s,border-color .18s,color .18s,transform .18s}
-button:focus-visible,a:focus-visible,summary:focus-visible{outline-color:#9bd0ff}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline-color:#f2dbb5}
 @media(max-width:760px){main{padding-left:16px;padding-right:16px}.card{border-radius:18px}.financial-cards{gap:10px}.balance-card,.metric-card{padding:17px}.page-heading{gap:12px}}
 
 /* Giornata di lavoro */
@@ -33,42 +33,42 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline-color:#9bd0ff
 #dashboard .page-heading h1{font-size:clamp(25px,3vw,38px);letter-spacing:-.04em;margin:6px 0}
 #dashboard .new-appointment{margin:0;min-height:44px}
 #finder,.dispatch,#priorities button,#deskResults button,.deskHead,.fieldActions{display:flex;align-items:center;gap:12px}
-#finder,#priorities button,#deskResults button{width:100%;text-align:left;color:#c1d1ea;background:transparent;font-size:14px;font-weight:500;justify-content:flex-start;padding:14px}
-#finder{border:1px solid #334967;border-radius:14px;background:#111e32;margin-bottom:14px}
+#finder,#priorities button,#deskResults button{width:100%;text-align:left;color:#f2dbb5;background:transparent;font-size:14px;font-weight:500;justify-content:flex-start;padding:14px}
+#finder{border:1px solid #504331;border-radius:14px;background:#1b1b1d;margin-bottom:14px}
 .field svg,#desk svg{width:19px;height:19px;flex:none}
 .dispatch{display:grid;grid-template-columns:1.55fr 1fr;align-items:stretch}
-#nextAppointmentCard,#priorities,#desk{border:1px solid #304762;border-radius:20px;background:#132137;min-width:0;color:white}
-#nextAppointmentCard{background:linear-gradient(112deg,#12305d 10%,#134ca2 100%);position:relative;isolation:isolate;overflow:hidden;padding:22px;overflow-wrap:anywhere;border-color:#396bbb}
+#nextAppointmentCard,#priorities,#desk{border:1px solid #504331;border-radius:20px;background:#1b1b1d;min-width:0;color:white}
+#nextAppointmentCard{background:linear-gradient(112deg,#382f23 10%,#504331 100%);position:relative;isolation:isolate;overflow:hidden;padding:22px;overflow-wrap:anywhere;border-color:#705737}
 #nextAppointmentCard:before{content:"";position:absolute;inset:0 -4% 0 auto;width:48%;background:url(assets/igea-mark.svg) center/contain no-repeat;opacity:.08;z-index:-1}
-.dispatchHint{font-size:10px;font-weight:700;color:#addaff;letter-spacing:.14em;margin-bottom:9px}
-#nextAppointmentCard strong{font-size:17px;color:#cce9ff}
+.dispatchHint{font-size:10px;font-weight:700;color:#f2dbb5;letter-spacing:.14em;margin-bottom:9px}
+#nextAppointmentCard strong{font-size:17px;color:#f2dbb5}
 #nextAppointmentCard h2{font-size:25px;letter-spacing:-.03em;margin:6px 0}
-#nextAppointmentCard p,#nextAppointmentCard small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:4px 0;color:#e3edff;font-size:14px}
+#nextAppointmentCard p,#nextAppointmentCard small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:4px 0;color:#f6f4f0;font-size:14px}
 .fieldActions{margin-top:17px;flex-wrap:wrap;gap:7px}
 .fieldActions>*{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:11px;background:#ffffff16;border:1px solid #ffffff38;color:white;font-size:13px;font-weight:600;text-decoration:none;padding:9px 13px;width:auto}
-.fieldActions>:first-child{color:#103367;background:white}
+.fieldActions>:first-child{color:#382f23;background:white}
 #priorities{display:grid;grid-template-rows:repeat(3,1fr);padding:0 12px}
-#priorities button,#deskResults button{border-radius:0;border-bottom:1px solid #2b405e;padding:14px 5px}
+#priorities button,#deskResults button{border-radius:0;border-bottom:1px solid #504331;padding:14px 5px}
 #priorities button:last-child,#deskResults button:last-child{border:0}
 #priorities b{margin-left:auto;font-size:18px;color:white}
 #priorities button:last-child b{color:#ffcb86}
 #dashboard .quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0 26px}
-#dashboard .quick-grid button{border-radius:13px;color:#e6efff;font-size:13px;padding:13px 10px;background:#182a44;border:1px solid #304762;gap:8px;min-height:52px;flex-wrap:nowrap}
-#dashboard .quick-grid svg:first-child{color:#82c3ff;flex:none}
+#dashboard .quick-grid button{border-radius:13px;color:#f6f4f0;font-size:13px;padding:13px 10px;background:#262628;border:1px solid #504331;gap:8px;min-height:52px;flex-wrap:nowrap}
+#dashboard .quick-grid svg:first-child{color:#ead0a5;flex:none}
 #dashboard .quick-grid svg:last-child{display:none}
 #desk{position:fixed;margin:auto;padding:20px;width:min(92vw,560px);max-height:82dvh;box-shadow:0 26px 90px #0009}
 #desk[open]{display:flex;flex-direction:column}
-#desk::backdrop{background:#030b19c9;backdrop-filter:blur(6px)}
+#desk::backdrop{background:#111112c9;backdrop-filter:blur(6px)}
 .deskHead{justify-content:space-between;margin-bottom:12px}
 .deskHead h2{font-size:20px}
-#deskClose{background:#263c59;color:white;width:44px;height:44px;border-radius:50%;font-size:23px;padding:0;flex:none}
+#deskClose{background:#504331;color:white;width:44px;height:44px;border-radius:50%;font-size:23px;padding:0;flex:none}
 #deskSearch{font-size:16px;flex:none}
 #deskResults{overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
 #deskResults button{justify-content:space-between}
 #deskResults b,#deskResults small{display:block;color:white;font-size:15px}
-#deskResults small{color:#aec3de;margin-top:5px;font-size:13px}
+#deskResults small{color:#c2bfbb;margin-top:5px;font-size:13px}
 #deskResults p{padding:16px 0}
-#priorities button:hover,#deskResults button:hover,#dashboard .quick-grid button:hover,#finder:hover{background:#203957}
+#priorities button:hover,#deskResults button:hover,#dashboard .quick-grid button:hover,#finder:hover{background:#382f23}
 @media(max-width:850px){
 .dispatch{grid-template-columns:1fr}
 #dashboard .quick-grid{grid-template-columns:1fr 1fr}
@@ -86,25 +86,25 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline-color:#9bd0ff
  #dashboard .page-heading .new-appointment{font-size:11px;padding:10px}
 }
 
-#quotes .quote-row{background:#12233a;border:1px solid #2e4666}
+#quotes .quote-row{background:#1b1b1d;border:1px solid #504331}
 #quotes .quote-row .grid-quote{grid-template-columns:1fr 1.45fr 1fr!important;align-items:end;margin:10px 0}
 #quotes .grid-quote>*{min-width:0}
 #quotes .grid-quote :is(select,input){width:100%;min-width:0;padding:8px;height:46px;font-size:16px}
 #quotes .quote-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
 #quotes .quote-actions button{white-space:normal;overflow-wrap:anywhere;min-height:44px}
-#quotes a,#quoteDue{color:#93cdff;font-size:13px;font-weight:600}
+#quotes a,#quoteDue{color:#ead0a5;font-size:13px;font-weight:600}
 #quoteDue{margin:8px 0 15px}
 #quotes #previewQuote,#quotes #emitQuoteButton{width:100%;margin-top:12px;min-height:48px}
-#quotes #previewQuote{border:1px solid #4880c8;background:#183353;color:#c5e1ff}
-#quoteProof{margin:auto;position:fixed;width:min(94vw,800px);background:#11223b;border:1px solid #345278;border-radius:20px;padding:16px;color:white;max-height:92dvh}
-#quoteProof::backdrop{background:#030b19cd}
+#quotes #previewQuote{border:1px solid #705737;background:#382f23;color:#f2dbb5}
+#quoteProof{margin:auto;position:fixed;width:min(94vw,800px);background:#1b1b1d;border:1px solid #504331;border-radius:20px;padding:16px;color:white;max-height:92dvh}
+#quoteProof::backdrop{background:#111112cd}
 #proofFrame{width:100%;height:55dvh;background:#fff;margin:12px 0;border:none}
 #quoteProof .quote-entry-actions{margin-top:15px;grid-template-columns:1fr 1fr}
 #quoteProof button{min-height:46px}
 #quoteSearch{scroll-margin:130px}
 #quotes .quote-row textarea{min-height:75px}
-#quotes #quoteItems .between{padding-top:12px;border-top:1px solid #2f4663}
-#quotes #quoteItems .between b{color:#9ed3ff}
+#quotes #quoteItems .between{padding-top:12px;border-top:1px solid #504331}
+#quotes #quoteItems .between b{color:#f2dbb5}
 @media(max-width:480px){
  #quotes .quote-row{padding:12px}
  #quotes .grid-quote label{font-size:11px}

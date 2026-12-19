@@ -150,9 +150,9 @@ textarea:focus{
 }
 
 .blue{
-    background:#edf5fb;
-    color:#1769aa;
-    border:1px solid #d4e6f5;
+    background:#f6f4f0;
+    color:#705737;
+    border:1px solid #d8d5cf;
 }
 
 .incomeBtn{
@@ -210,7 +210,7 @@ textarea:focus{
 }
 
 .blueText{
-    color:#1769aa;
+    color:#705737;
 }
 
 .item{
@@ -270,8 +270,8 @@ textarea:focus{
 }
 
 .badge.blue{
-    background:#edf5fb;
-    color:#1769aa;
+    background:#f6f4f0;
+    color:#705737;
 }
 
 .badge.red{
@@ -538,10 +538,10 @@ textarea:focus{
 .ai-answer-head{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:850;margin-bottom:2px}
 .ai-answer-intro{font-size:15px;line-height:1.45;color:#333}
 .ai-section{border:1px solid #e5e5e7;border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.035)}
-.ai-section-title{display:flex;align-items:center;gap:9px;padding:13px 14px;font-weight:850;background:#f4f8ff;color:#174a7e}
+.ai-section-title{display:flex;align-items:center;gap:9px;padding:13px 14px;font-weight:850;background:#f6f4f0;color:#504331}
 .ai-section.expense .ai-section-title{background:#fff3f4;color:#a51d2d}
 .ai-row{display:grid;grid-template-columns:minmax(105px,.8fr) 1.5fr;gap:12px;padding:11px 14px;border-top:1px solid #eeeeef;align-items:start}
-.ai-label{color:#74747a;font-size:14px}
+.ai-label{color:#58575a;font-size:14px}
 .ai-value{font-weight:650;line-height:1.4;overflow-wrap:anywhere}
 .ai-value.money-positive{color:#16834b;font-size:19px;font-weight:850}
 .ai-value.money-negative{color:#d9233f;font-size:19px;font-weight:850}

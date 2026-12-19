@@ -440,9 +440,9 @@ async function galleryAssociateWork(album){
  if(!jobs.length){toast("Nessun lavoro disponibile");return;}
  document.getElementById("galleryWorkModal")?.remove();
  const overlay=document.createElement("div");overlay.id="galleryWorkModal";overlay.style.cssText="position:fixed;inset:0;z-index:100200;background:#000c;display:grid;place-items:center;padding:16px";
- const panel=document.createElement("section");panel.style.cssText="width:min(100%,520px);max-height:85vh;display:flex;flex-direction:column;gap:12px;background:#182335;color:white;border:1px solid #455a74;border-radius:18px;padding:18px";
+ const panel=document.createElement("section");panel.style.cssText="width:min(100%,520px);max-height:85vh;display:flex;flex-direction:column;gap:12px;background:#1b1b1d;color:white;border:1px solid #58575a;border-radius:18px;padding:18px";
  const title=document.createElement("h3");title.textContent="Associa a un lavoro";title.style.margin="0";
- const input=document.createElement("input");input.type="search";input.placeholder="Cerca cliente, lavoro o data";input.style.cssText="padding:12px;background:#0e1725;color:white;border:1px solid #455a74;border-radius:10px";
+ const input=document.createElement("input");input.type="search";input.placeholder="Cerca cliente, lavoro o data";input.style.cssText="padding:12px;background:#111112;color:white;border:1px solid #58575a;border-radius:10px";
  const list=document.createElement("div");list.style.cssText="overflow-y:auto;display:grid;gap:8px";
  const cancel=document.createElement("button");cancel.type="button";cancel.className="secondary";cancel.textContent="Annulla";cancel.onclick=()=>overlay.remove();
  panel.append(title,input,list,cancel);overlay.append(panel);document.body.append(overlay);
@@ -452,7 +452,7 @@ async function galleryAssociateWork(album){
   const filtered=jobs.filter(a=>[findClient(a.client_id)?.name,a.title,a.description,a.notes,a.date,a.status].join(" ").toLocaleLowerCase("it").includes(q));
   if(!filtered.length){list.textContent="Nessun lavoro trovato";return;}
   for(const job of filtered){
-   const b=document.createElement("button");b.type="button";b.style.cssText="padding:12px;text-align:left;border:1px solid #364c68;border-radius:12px;background:#243249;color:white;display:grid;gap:4px";
+   const b=document.createElement("button");b.type="button";b.style.cssText="padding:12px;text-align:left;border:1px solid #504331;border-radius:12px;background:#262628;color:white;display:grid;gap:4px";
    const primary=document.createElement("strong");primary.textContent=findClient(job.client_id)?.name||"Cliente";
    const secondary=document.createElement("small");secondary.textContent=[job.date||"Senza data",job.status==="completato"?"Completato":"Da completare",job.title||job.description||job.notes||""].filter(Boolean).join(" · ");
    b.append(primary,secondary);
@@ -727,8 +727,8 @@ function galleryForJob(appointmentId){
 (function galleryInstallStyle(){
  if(document.getElementById("igeaGalleryModernStyle"))return;
  const style=document.createElement("style");style.id="igeaGalleryModernStyle";
- style.textContent=`#galleryContent .gallery-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important;margin-top:16px}#galleryContent .gallery-tile{position:relative!important;min-width:0!important;aspect-ratio:1/1!important;overflow:hidden!important;border:0!important;border-radius:7px!important;background:#182233!important;padding:0!important;display:block!important}#galleryContent .gallery-tile>img{display:block;width:100%!important;height:100%!important;object-fit:cover!important;cursor:pointer;border:0!important;border-radius:0!important}#galleryContent .gallery-tile-delete{position:absolute!important;top:6px;right:6px;width:25px!important;height:25px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important;background:rgba(12,18,29,.72)!important;color:white!important;border:1px solid rgba(255,255,255,.35)!important;backdrop-filter:blur(8px);font-size:15px!important;line-height:1!important;opacity:.85}#galleryContent .gallery-tile-delete:active{background:#a52a3d!important}#galleryViewer.gallery-viewer{position:fixed!important;inset:0!important;z-index:99999!important;background:rgba(5,9,17,.98)!important;align-items:center!important;justify-content:center!important;padding:0!important}#galleryViewer .gallery-viewer-stage{position:absolute!important;inset:75px 0 85px!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:hidden!important}#galleryViewer .gallery-viewer-stage img{width:100%!important;height:100%!important;object-fit:contain!important;max-width:100%!important;max-height:100%!important}#galleryViewer .gallery-viewer-close,#galleryViewer .gallery-viewer-download{position:absolute!important;top:calc(16px + env(safe-area-inset-top));width:43px!important;height:43px!important;min-width:0!important;min-height:0!important;border-radius:50%!important;background:rgba(45,56,74,.78)!important;color:#fff!important;border:1px solid #ffffff2a!important;font-size:24px!important;display:grid!important;place-items:center!important;z-index:3!important;padding:0!important}#galleryViewer .gallery-viewer-close{left:17px!important}#galleryViewer .gallery-viewer-download{right:17px!important}#galleryViewer .gallery-viewer-count{position:absolute!important;top:calc(28px + env(safe-area-inset-top));left:75px!important;right:75px!important;text-align:center!important;color:#e8edf6!important;font-size:13px!important;letter-spacing:.8px!important;z-index:2!important}#galleryViewer .gallery-viewer-prev,#galleryViewer .gallery-viewer-next{position:absolute!important;top:50%!important;transform:translateY(-50%)!important;width:38px!important;height:48px!important;min-width:0!important;padding:0!important;border-radius:12px!important;background:#15203388!important;color:white!important;font-size:32px!important;z-index:3!important}#galleryViewer .gallery-viewer-prev{left:8px!important}#galleryViewer .gallery-viewer-next{right:8px!important}#galleryViewer .gallery-viewer-prev:disabled,#galleryViewer .gallery-viewer-next:disabled{opacity:.15!important}@media(max-width:650px){#galleryViewer .gallery-viewer-prev,#galleryViewer .gallery-viewer-next{display:none!important}#galleryContent .gallery-grid{gap:3px!important}#galleryContent .gallery-tile{border-radius:4px!important}}`;
- style.textContent += "\n/* IGEA PRO | Galleria fotografica premium */\n#galleryPanel{color:#f8fafc!important}\n#galleryPanel h2{font-weight:750!important;letter-spacing:-.6px!important}\n#galleryContent .gallery-album-list{display:grid;gap:10px;margin-top:20px}\n#galleryContent .gallery-album{display:flex!important;align-items:center;gap:15px;text-align:left;background:linear-gradient(135deg,#151e2b,#0d121c)!important;border:1px solid #29374a!important;border-radius:19px!important;padding:18px!important;box-shadow:0 8px 24px #0003;color:#f8fafc!important}\n#galleryContent .gallery-album-symbol{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:#123a64;color:#72bbff;font-size:29px}\n#galleryContent .gallery-album-name{flex:1;font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis}\n#galleryContent .gallery-album-arrow{font-size:28px;color:#8ca8c9}\n#galleryContent .gallery-grid{gap:2px!important;margin-top:18px!important}\n#galleryContent .gallery-tile{background:#090e17!important;border-radius:2px!important;content-visibility:auto;contain-intrinsic-size:110px}\n#galleryContent .gallery-tile-delete{opacity:0!important;transition:opacity .15s}\n#galleryContent .gallery-tile:hover .gallery-tile-delete,#galleryContent .gallery-tile:focus-within .gallery-tile-delete{opacity:1!important}\n#galleryViewer.gallery-viewer{background:#000!important}\n#galleryViewer .gallery-viewer-close,#galleryViewer .gallery-viewer-download{background:#1c1c1eaa!important;border:1px solid #ffffff20!important;backdrop-filter:blur(18px)}\n#galleryViewer .gallery-viewer-stage img{user-select:none;-webkit-user-select:none}\n@media(hover:none){#galleryContent .gallery-tile-delete{opacity:.8!important}}\n";
+ style.textContent=`#galleryContent .gallery-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important;margin-top:16px}#galleryContent .gallery-tile{position:relative!important;min-width:0!important;aspect-ratio:1/1!important;overflow:hidden!important;border:0!important;border-radius:7px!important;background:#1b1b1d!important;padding:0!important;display:block!important}#galleryContent .gallery-tile>img{display:block;width:100%!important;height:100%!important;object-fit:cover!important;cursor:pointer;border:0!important;border-radius:0!important}#galleryContent .gallery-tile-delete{position:absolute!important;top:6px;right:6px;width:25px!important;height:25px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important;background:rgba(17,17,18,.72)!important;color:white!important;border:1px solid rgba(255,255,255,.35)!important;backdrop-filter:blur(8px);font-size:15px!important;line-height:1!important;opacity:.85}#galleryContent .gallery-tile-delete:active{background:#a52a3d!important}#galleryViewer.gallery-viewer{position:fixed!important;inset:0!important;z-index:99999!important;background:rgba(17,17,18,.98)!important;align-items:center!important;justify-content:center!important;padding:0!important}#galleryViewer .gallery-viewer-stage{position:absolute!important;inset:75px 0 85px!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:hidden!important}#galleryViewer .gallery-viewer-stage img{width:100%!important;height:100%!important;object-fit:contain!important;max-width:100%!important;max-height:100%!important}#galleryViewer .gallery-viewer-close,#galleryViewer .gallery-viewer-download{position:absolute!important;top:calc(16px + env(safe-area-inset-top));width:43px!important;height:43px!important;min-width:0!important;min-height:0!important;border-radius:50%!important;background:rgba(38,38,40,.78)!important;color:#fff!important;border:1px solid #ffffff2a!important;font-size:24px!important;display:grid!important;place-items:center!important;z-index:3!important;padding:0!important}#galleryViewer .gallery-viewer-close{left:17px!important}#galleryViewer .gallery-viewer-download{right:17px!important}#galleryViewer .gallery-viewer-count{position:absolute!important;top:calc(28px + env(safe-area-inset-top));left:75px!important;right:75px!important;text-align:center!important;color:#f6f4f0!important;font-size:13px!important;letter-spacing:.8px!important;z-index:2!important}#galleryViewer .gallery-viewer-prev,#galleryViewer .gallery-viewer-next{position:absolute!important;top:50%!important;transform:translateY(-50%)!important;width:38px!important;height:48px!important;min-width:0!important;padding:0!important;border-radius:12px!important;background:#1b1b1d88!important;color:white!important;font-size:32px!important;z-index:3!important}#galleryViewer .gallery-viewer-prev{left:8px!important}#galleryViewer .gallery-viewer-next{right:8px!important}#galleryViewer .gallery-viewer-prev:disabled,#galleryViewer .gallery-viewer-next:disabled{opacity:.15!important}@media(max-width:650px){#galleryViewer .gallery-viewer-prev,#galleryViewer .gallery-viewer-next{display:none!important}#galleryContent .gallery-grid{gap:3px!important}#galleryContent .gallery-tile{border-radius:4px!important}}`;
+ style.textContent += "\n/* IGEA PRO | Galleria fotografica premium */\n#galleryPanel{color:#f6f4f0!important}\n#galleryPanel h2{font-weight:750!important;letter-spacing:-.6px!important}\n#galleryContent .gallery-album-list{display:grid;gap:10px;margin-top:20px}\n#galleryContent .gallery-album{display:flex!important;align-items:center;gap:15px;text-align:left;background:linear-gradient(135deg,#1b1b1d,#111112)!important;border:1px solid #262628!important;border-radius:19px!important;padding:18px!important;box-shadow:0 8px 24px #0003;color:#f6f4f0!important}\n#galleryContent .gallery-album-symbol{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:#382f23;color:#ead0a5;font-size:29px}\n#galleryContent .gallery-album-name{flex:1;font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis}\n#galleryContent .gallery-album-arrow{font-size:28px;color:#ead0a5}\n#galleryContent .gallery-grid{gap:2px!important;margin-top:18px!important}\n#galleryContent .gallery-tile{background:#111112!important;border-radius:2px!important;content-visibility:auto;contain-intrinsic-size:110px}\n#galleryContent .gallery-tile-delete{opacity:0!important;transition:opacity .15s}\n#galleryContent .gallery-tile:hover .gallery-tile-delete,#galleryContent .gallery-tile:focus-within .gallery-tile-delete{opacity:1!important}\n#galleryViewer.gallery-viewer{background:#000!important}\n#galleryViewer .gallery-viewer-close,#galleryViewer .gallery-viewer-download{background:#1c1c1eaa!important;border:1px solid #ffffff20!important;backdrop-filter:blur(18px)}\n#galleryViewer .gallery-viewer-stage img{user-select:none;-webkit-user-select:none}\n@media(hover:none){#galleryContent .gallery-tile-delete{opacity:.8!important}}\n";
  style.textContent += `
 #gallery #galleryPanel,
 #gallery #galleryContent,
@@ -743,7 +743,7 @@ function galleryForJob(appointmentId){
  background:none!important;
  border:0!important;
  box-shadow:none!important;
- color:#f5f7fb!important;
+ color:#f6f4f0!important;
  min-height:44px;
 }
 #gallery #galleryBackSlot #galleryBack,
@@ -771,14 +771,14 @@ function galleryForJob(appointmentId){
 #galleryContent .album-cell{position:relative;min-width:0}
 #galleryContent .gallery-album{width:100%;touch-action:pan-y pinch-zoom;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 #galleryContent .gallery-cover img{pointer-events:none}
-#galleryContent .album-more{position:absolute;right:4px;top:4px;z-index:2;display:grid;place-items:center;color:#fff;width:44px;height:44px;border:0;border-radius:50%;background:#081528bb;font-size:23px;padding:0;line-height:1}
-#albumOptions{margin:auto;position:fixed;inset:0;box-sizing:border-box;width:min(94vw,430px);max-height:88dvh;background:#102039;color:white;border:1px solid #375174;padding:18px;border-radius:22px;overscroll-behavior:contain}
-#albumOptions::backdrop{background:#030b19be;backdrop-filter:blur(5px)}
+#galleryContent .album-more{position:absolute;right:4px;top:4px;z-index:2;display:grid;place-items:center;color:#fff;width:44px;height:44px;border:0;border-radius:50%;background:#111112bb;font-size:23px;padding:0;line-height:1}
+#albumOptions{margin:auto;position:fixed;inset:0;box-sizing:border-box;width:min(94vw,430px);max-height:88dvh;background:#1b1b1d;color:white;border:1px solid #504331;padding:18px;border-radius:22px;overscroll-behavior:contain}
+#albumOptions::backdrop{background:#111112be;backdrop-filter:blur(5px)}
 #albumOptions h2{margin:0;font-size:20px;overflow-wrap:anywhere}
-#albumMessage{margin:7px 0 15px;color:#b1cae8;font-size:14px}
-#albumOptions button{width:100%;min-height:50px;text-align:left;background:#1a3355;border:none;color:white;padding:13px 15px;border-radius:12px;margin:3px 0;font-size:15px}
+#albumMessage{margin:7px 0 15px;color:#f2dbb5;font-size:14px}
+#albumOptions button{width:100%;min-height:50px;text-align:left;background:#382f23;border:none;color:white;padding:13px 15px;border-radius:12px;margin:3px 0;font-size:15px}
 #albumOptions button[data-act=delete]{color:#ffabb2;background:#472331}
-#albumOptions button[data-act=cancel]{margin-top:12px;text-align:center;background:transparent;color:#bbdbff}
+#albumOptions button[data-act=cancel]{margin-top:12px;text-align:center;background:transparent;color:#f2dbb5}
 #albumChoices[inert]{opacity:.55}
 @media(max-width:550px){#albumOptions{margin:auto auto max(10px,env(safe-area-inset-bottom))}}
 .gallery-cover {
@@ -788,8 +788,8 @@ function galleryForJob(appointmentId){
  aspect-ratio:4/3;
  overflow:hidden;
  border-radius:12px;
- background:#202126;
- color:#8097b4;
+ background:#1b1b1d;
+ color:#b5b2ae;
 }
 .gallery-cover img {
  position:absolute;
@@ -798,19 +798,19 @@ function galleryForJob(appointmentId){
  height:100%;
  object-fit:cover;
 }
-.gallery-card-caption {display:grid;gap:4px;padding:9px 0 12px;color:#f5f7fb}
+.gallery-card-caption {display:grid;gap:4px;padding:9px 0 12px;color:#f6f4f0}
 .gallery-card-caption strong {font-size:14px;line-height:1.3;overflow-wrap:anywhere}
-.gallery-card-caption small {color:#a7b5c9;font-size:12px}
+.gallery-card-caption small {color:#c2bfbb;font-size:12px}
 .gallery-card-caption small:empty {display:none}
 #galleryContent .gallery-empty {
  grid-column:1/-1;
  padding:22px 16px;
- border:1px dashed #34445c;
+ border:1px dashed #3b3a3b;
  border-radius:16px;
- color:#a7b5c9;
+ color:#c2bfbb;
  text-align:center;
 }
-.gallery-empty strong {color:#f5f7fb}
+.gallery-empty strong {color:#f6f4f0}
 .gallery-empty p {margin:6px 0 0}
 #galleryViewer .gallery-viewer-close,
 #galleryViewer .gallery-viewer-menu-button {top:calc(env(safe-area-inset-top) + 12px)!important}
@@ -824,7 +824,7 @@ function galleryForJob(appointmentId){
 #galleryViewer .gallery-viewer-stage{inset:0!important;height:auto!important;width:auto!important;touch-action:none;overscroll-behavior:contain}
 #galleryViewer .gallery-viewer-stage img{touch-action:none!important;transform-origin:center center;pointer-events:none;-webkit-touch-callout:none}
 #galleryViewer .gallery-viewer-count{pointer-events:none}
-#galleryViewer .gallery-zoom-reset{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 18px);left:50%;transform:translateX(-50%);z-index:5;min-height:44px;background:#0b1528dd;color:white;border:1px solid #ffffff44;border-radius:24px;padding:10px 18px;font-size:14px;white-space:nowrap}
+#galleryViewer .gallery-zoom-reset{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 18px);left:50%;transform:translateX(-50%);z-index:5;min-height:44px;background:#111112dd;color:white;border:1px solid #ffffff44;border-radius:24px;padding:10px 18px;font-size:14px;white-space:nowrap}
 #galleryViewer .gallery-zoom-reset[hidden]{display:none!important}
 #galleryViewer .gallery-viewer-menu {top:calc(env(safe-area-inset-top) + 60px)!important}
 @media(min-width:760px) {

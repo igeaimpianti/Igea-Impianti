@@ -38,7 +38,7 @@ async function registerNotificationDevice(){
        Notification.permission !== "granted" || !currentUser) return false;
 
     notificationRegistration =
-        await navigator.serviceWorker.register("./sw.js?v=ii-20261219-11");
+        await navigator.serviceWorker.register("./sw.js?v=ii-20261219-12");
     await navigator.serviceWorker.ready;
 
     let subscription =
@@ -2189,7 +2189,7 @@ function completeAppointment(id){
         </div>
 
 
-       <div class="item" style="margin:14px 0;border:1px solid #36506a;border-radius:14px;padding:14px"><label for="completionPhotos" style="display:block;font-weight:750;margin-bottom:8px"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg> Fotografie del lavoro (facoltative)</label><input id="completionPhotos" type="file" accept="image/*" multiple style="width:100%"><div class="sub" style="margin-top:8px">L’album viene creato solo se scegli delle foto. Puoi aggiungerle anche dopo dalla scheda del lavoro.</div></div>
+       <div class="item" style="margin:14px 0;border:1px solid #504331;border-radius:14px;padding:14px"><label for="completionPhotos" style="display:block;font-weight:750;margin-bottom:8px"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg> Fotografie del lavoro (facoltative)</label><input id="completionPhotos" type="file" accept="image/*" multiple style="width:100%"><div class="sub" style="margin-top:8px">L’album viene creato solo se scegli delle foto. Puoi aggiungerle anche dopo dalla scheda del lavoro.</div></div>
        <label>
     ${priorIncome(id)?"Saldo da regolare dopo "+money(priorIncome(id))+" già incassati":"Importo totale del lavoro"}
 </label>
