@@ -38,7 +38,7 @@ async function registerNotificationDevice(){
        Notification.permission !== "granted" || !currentUser) return false;
 
     notificationRegistration =
-        await navigator.serviceWorker.register("./sw.js?v=20261219-1");
+        await navigator.serviceWorker.register("./sw.js?v=20261219-2");
     await navigator.serviceWorker.ready;
 
     let subscription =
@@ -1107,7 +1107,7 @@ async function deleteClient(id){
 
     if(
         !confirm(
-            "Eliminare definitivamente questo cliente?"
+            "Spostare questo cliente nel Cestino per 30 giorni?"
         )
     ) return;
 
@@ -1115,10 +1115,7 @@ async function deleteClient(id){
     const {
         error
     } =
-    await supabaseClient
-        .from("clients")
-        .delete()
-        .eq("id",id);
+    await igeaTrash("clients",id);
 
 
     if(error){
@@ -1562,63 +1559,28 @@ const payload = {
 
 
 
-    const {
-        data,
-        error
-    } =
-    await supabaseClient
-        .from("appointments")
-        .insert(payload)
-        .select()
-        .single();
-
-
-    if(error){
-
-        alert(
-            "Errore salvataggio appuntamento:\n"+
-            error.message
-        );
-
+    if(!navigator.onLine){alert("Sei offline. Riprendi la bozza quando torna la connessione.");return;}
+    const taskId=pendingWorkTaskId||null;
+    const jobId=window.workCopy?.appointmentRequestId();
+    if(!jobId){alert("Non riesco a conservare la richiesta su questo dispositivo. Nessun appuntamento è stato inviato.");return;}
+    const {data,error}=await supabaseClient.rpc("igea_new_job",{
+        p_id:jobId,p_job:payload,p_advance:advance,p_day:today(),p_task:taskId
+    });
+    if(error||!data?.appointment){
+        const check=await supabaseClient.from("appointments").select("id").eq("id",jobId).maybeSingle();
+        if(check.data){
+            window.workCopy?.done("appointments");
+            resetAppointmentForm();
+            await loadDatabase();
+            showPage("dashboard");
+            toast("Appuntamento già registrato. Nessun duplicato creato.");
+        }else alert("Salvataggio non confermato. La bozza resta disponibile: riprova dopo aver controllato la connessione.");
         return;
-
     }
-
-
     window.workCopy?.done("appointments");
-    appointments.push(data);
-    if(advance>0){
-        try{
-            const r=await supabaseClient.from("expenses").insert({client_id:client.id,appointment_id:data.id,
-                type:"income",category:"Acconto",description:"Acconto · "+client.name,amount:advance,date:today()}).select().single();
-            if(r.error)throw r.error;
-            expenses.unshift(r.data);
-        }catch(e){alert("Appuntamento salvato. Verifica l’acconto in Movimenti prima di registrarlo manualmente.");}
-    }
-
-
-    // Se l'appuntamento nasce da "Lavori da eseguire",
-    // il lavoro viene rimosso SOLO dopo che l'appuntamento è stato salvato correttamente.
-    if(pendingWorkTaskId){
-        const taskIdToRemove = pendingWorkTaskId;
-
-        const {error:taskDeleteError} =
-            await supabaseClient
-                .from("work_tasks")
-                .delete()
-                .eq("id",taskIdToRemove);
-
-        if(taskDeleteError){
-            console.error("Errore rimozione lavoro da eseguire:", taskDeleteError);
-            toast("Appuntamento salvato, ma il lavoro è rimasto in Lavori da eseguire");
-        }else{
-            workTasks = workTasks.filter(
-                task => String(task.id) !== String(taskIdToRemove)
-            );
-            pendingWorkTaskId = null;
-        }
-    }
-
+    appointments.push(data.appointment);
+    if(data.advance)expenses.unshift(data.advance);
+    if(taskId)workTasks=workTasks.filter(t=>String(t.id)!==String(taskId));
 
     resetAppointmentForm();
 
@@ -1927,19 +1889,7 @@ async function deleteStoredDocumentFromCompletedDetail(documentId,appointmentId)
     const doc = jobDocuments.find(item=>String(item.id)===String(documentId));
     if(!doc || !confirm("Eliminare questo documento?")) return;
 
-    const rm = await supabaseClient.storage
-        .from("job-documents")
-        .remove([doc.storage_path]);
-
-    if(rm.error){
-        alert(rm.error.message);
-        return;
-    }
-
-    const del = await supabaseClient
-        .from("job_documents")
-        .delete()
-        .eq("id",documentId);
+    const del=await igeaTrash("job_documents",documentId);
 
     if(del.error){
         alert(del.error.message);
@@ -2103,14 +2053,11 @@ async function deleteProgrammedAppointment(id){
 
     if(!appointment || appointment.status !== "programmato") return;
 
-    if(!confirm("Eliminare definitivamente questo appuntamento programmato?")) return;
+    if(!confirm("Spostare questo appuntamento e i dati collegati nel Cestino?")) return;
 
     const client = findClient(appointment.client_id);
 
-    const {error} = await supabaseClient
-        .from("appointments")
-        .delete()
-        .eq("id",id);
+    const {error} = await igeaTrash("appointments",id);
 
     if(error){
         alert("Errore eliminazione appuntamento:\n"+error.message);
@@ -2121,7 +2068,7 @@ async function deleteProgrammedAppointment(id){
         item => String(item.id) !== String(id)
     );
 
-    renderAll();
+    await loadDatabase();
     await notifyAppointmentDeleted(appointment,client);
     toast("Appuntamento eliminato");
 
@@ -2134,6 +2081,46 @@ async function deleteProgrammedAppointment(id){
 
 function priorIncome(id){
     return Math.round(expenses.filter(x=>x.type==="income"&&String(x.appointment_id)===String(id)).reduce((n,x)=>n+Number(x.amount),0)*100)/100;
+}
+const completionDraftFields=["completionAmount","completionExpense","paymentReceived","paymentMethod","depositAmount","installmentCount","firstDueDate"];
+function completionDraftKey(id){return currentUser?.id?"igea.completion."+currentUser.id+"."+id:null;}
+function forgetCompletion(id){
+    try{const key=completionDraftKey(id);if(key)localStorage.removeItem(key);}catch{}
+}
+function bindCompletionDraft(id){
+    const key=completionDraftKey(id),field=$("completionAmount");
+    if(!key||!field)return;
+    const modal=$("modalContent");
+    const note=document.createElement("small");
+    note.className="sub";
+    field.after(note);
+    try{
+        const draft=JSON.parse(localStorage.getItem(key)||"null");
+        if(draft && Date.now()-draft.at<=30*86400000){
+            if(String(draft.prior)!==field.dataset.prior||draft.version!==appointments.find(x=>x.id===id)?.updated_at){
+                note.textContent="Il lavoro è cambiato: ricontrolla importi e movimenti prima di chiuderlo.";
+            }else{
+                for(const f of completionDraftFields)if($(f)&&typeof draft.values?.[f]==="string")$(f).value=draft.values[f];
+                selectCompletionPaymentType(draft.type==="installments"?"installments":"single");
+                for(let i=0;i<60;i++)if($("installmentAmount"+i)&&typeof draft.rates?.[i]==="string")$("installmentAmount"+i).value=draft.rates[i];
+                updateInstallmentTotals();updateCompletionNet();
+                note.textContent="Bozza ripristinata. Foto e documenti non ancora caricati vanno selezionati di nuovo.";
+            }
+        }
+    }catch{}
+    const save=()=>{
+        if($("completionAmount")!==field)return;
+        try{
+            const values=Object.fromEntries(completionDraftFields.filter(f=>$(f)).map(f=>[f,$(f).value]));
+            const rates=Array.from({length:60},(_,i)=>$("installmentAmount"+i)?.value??null);
+            const version=appointments.find(x=>x.id===id)?.updated_at;
+            localStorage.setItem(key,JSON.stringify({at:Date.now(),version,prior:field.dataset.prior,values,rates,type:completionPaymentType}));
+            note.textContent="Bozza salvata sul dispositivo. Verrà registrata solo dopo la conferma online.";
+        }catch{note.textContent="Copia locale non riuscita. Non chiudere prima di salvare.";}
+    };
+    modal.oninput=e=>{if(completionDraftFields.includes(e.target.id)||/^installmentAmount\d+$/.test(e.target.id))save();};
+    modal.onchange=modal.oninput;
+    ["singlePaymentBtn","installmentPaymentBtn"].forEach(name=>$(name)?.addEventListener("click",save));
 }
 function completeAppointment(id){
 
@@ -2461,6 +2448,7 @@ function completeAppointment(id){
 
     updateInstallmentSummary(false);
     updateCompletionNet();
+    bindCompletionDraft(id);
 }
 
 
@@ -3094,48 +3082,7 @@ async function confirmCompletion(id){
     }
 
 
-    // Controllo anche il database: per lo stesso appuntamento non deve
-    // esistere già un gruppo di pagamenti. Questa protezione evita
-    // duplicati anche se l'app viene toccata più volte o la rete risponde lentamente.
-    const {
-        data:existingPayments,
-        error:existingPaymentsError
-    } =
-    await supabaseClient
-        .from("payments")
-        .select("id")
-        .eq("appointment_id",id)
-        .limit(1);
-
-
-    if(existingPaymentsError){
-
-        console.error(existingPaymentsError);
-
-        alert(
-            "Errore nel controllo dei pagamenti esistenti:\n"+
-            existingPaymentsError.message
-        );
-
-        return;
-
-    }
-
-
-    if(existingPayments && existingPayments.length){
-
-        alert(
-            "Questo appuntamento ha già un pagamento registrato. "+
-            "Non verranno creati duplicati."
-        );
-
-        await loadDatabase();
-        closeModal();
-
-        return;
-
-    }
-
+    if (!navigator.onLine) { alert("Sei offline. La bozza resta sul dispositivo."); return; }
 
     const prior=priorIncome(id);
     if(prior!==Number($("completionAmount").dataset.prior||0)){alert("Incassi cambiati. Riapri il lavoro.");return;}
@@ -3214,26 +3161,6 @@ async function confirmCompletion(id){
         );
         return;
     }
-
-    const newExpenseToInsert =
-        Math.max(
-            0,
-            Math.round((expense - existingExpenseTotal) * 100) / 100
-        );
-
-
-    /*
-       NETTO AUTOMATICO
-    */
-
-    const net =
-        Math.round(
-            (
-                amount + prior -
-                expense
-            )*100
-        )/100;
-
 
     const received =
         $("paymentReceived")
@@ -3575,147 +3502,23 @@ async function confirmCompletion(id){
     }
 
 
-    /* =================================================
-       SALVATAGGIO PAGAMENTI
-    ================================================= */
-
-    const {
-        data:createdPayments,
-        error:paymentError
-    } =
-    await supabaseClient
-        .from("payments")
-        .insert(paymentRows)
-        .select();
-
-
-    if(paymentError){
-
-        console.error(
-            paymentError
-        );
-
-        alert(
-            "Errore salvataggio pagamento:\n"+
-            paymentError.message
-        );
-
+    const {data:saved,error:saveError} = await supabaseClient.rpc("igea_close_job",{
+        p_id:id,p_version:appointment.updated_at||null,p_rows:paymentRows,
+        p_expense:expense,p_prior:prior,p_cost:existingExpenseTotal,p_day:today()
+    });
+    if(saveError||!saved?.appointment){
+        const verified=await supabaseClient.from("appointments").select("id,status").eq("id",id).maybeSingle();
+        if(verified.data?.status==="completato"){
+            forgetCompletion(id);
+            await loadDatabase();
+            closeModal();
+            toast("Il lavoro risulta già completato. Nessun duplicato creato.");
+        }else alert("Chiusura non confermata. La bozza è conservata se il salvataggio locale è riuscito. Riprova con una connessione stabile.");
         return;
-
     }
-
-/* =================================================
-   SALVATAGGIO SPESA DEL LAVORO
-================================================= */
-
-if(newExpenseToInsert > 0){
-
-    const {
-        data:createdExpense,
-        error:expenseError
-    } =
-    await supabaseClient
-        .from("expenses")
-        .insert({
-
-            description:
-                "Spesa lavoro - " +
-                client.name,
-
-            amount:
-                newExpenseToInsert,
-
-            date:
-                today(),
-
-            category:
-                "Lavoro",
-
-            notes:
-                "Spesa associata all'appuntamento",
-
-            type:
-                "expense",
-
-            client_id:
-                client.id,
-
-            appointment_id:
-                appointment.id
-
-        })
-        .select()
-        .single();
-
-
-    if(expenseError){
-
-        console.error(
-            expenseError
-        );
-
-        alert(
-            "Pagamento salvato, ma errore nel salvataggio della spesa:\n" +
-            expenseError.message
-        );
-
-        return;
-
-    }
-
-
-    /* =============================================
-       AGGIORNA ARRAY LOCALE
-    ============================================= */
-
-    if(createdExpense){
-
-        expenses.push(
-            createdExpense
-        );
-
-    }
-
-}
-    /* =================================================
-       COMPLETA APPUNTAMENTO
-    ================================================= */
-
-    const {
-        data:updatedAppointment,
-        error:appointmentError
-    } =
-    await supabaseClient
-        .from("appointments")
-        .update({
-
-            status:"completato",
-
-            amount:Math.round((amount+prior)*100)/100,
-
-            expense:expense,
-
-            net:net
-
-        })
-        .eq("id",id)
-        .select()
-        .single();
-
-
-    if(appointmentError){
-
-        alert(
-            "Pagamento salvato, ma errore nel completamento appuntamento:\n"+
-            appointmentError.message
-        );
-
-        await loadDatabase();
-
-        return;
-
-    }
-
+    const updatedAppointment=saved.appointment,createdPayments=saved.payments;
+    if(saved.expense)expenses.push(saved.expense);
+    forgetCompletion(id);
 
     payments =
         payments.concat(
@@ -3846,58 +3649,8 @@ async function deleteCompletedAppointment(id){
         );
 
 
-    if(
-        linkedPayments.length
-    ){
-
-        const answer =
-            confirm(
-                "Questo appuntamento ha pagamenti collegati.\n\n"+
-                "Vuoi eliminare anche tutti i pagamenti collegati?"
-            );
-
-
-        if(!answer) return;
-
-
-        const {
-            error:paymentError
-        } =
-        await supabaseClient
-            .from("payments")
-            .delete()
-            .eq("appointment_id",id);
-
-
-        if(paymentError){
-
-            alert(
-                paymentError.message
-            );
-
-            return;
-
-        }
-
-    }else{
-
-        if(
-            !confirm(
-                "Eliminare definitivamente questo appuntamento?"
-            )
-        ) return;
-
-    }
-
-
-    const {
-        error
-    } =
-    await supabaseClient
-        .from("appointments")
-        .delete()
-        .eq("id",id);
-
+    if(!confirm(linkedPayments.length?"Spostare lavoro, pagamenti, movimenti e documenti collegati nel Cestino?":"Spostare questo lavoro nel Cestino?"))return;
+    const {error}=await igeaTrash("appointments",id);
 
     if(error){
 
@@ -3935,6 +3688,7 @@ async function deleteCompletedAppointment(id){
         );
 
 
+    jobDocuments=jobDocuments.filter(d=>String(d.appointment_id)!==String(id));
     renderAll();
 
     if(deletedAppointment){
@@ -5004,10 +4758,7 @@ window.deleteJobMovement = async function(movementId,appointmentId){
     const {
         error
     } =
-    await supabaseClient
-        .from("expenses")
-        .delete()
-        .eq("id",movementId);
+    await igeaTrash("expenses",movementId);
 
     if(error){
         alert(error.message);
@@ -5158,10 +4909,7 @@ window.deletePaymentFromJob = async function(paymentId,appointmentId){
     const {
         error
     } =
-    await supabaseClient
-        .from("payments")
-        .delete()
-        .eq("id",paymentId);
+    await igeaTrash("payments",paymentId);
 
     if(error){
         alert(error.message);
@@ -5252,10 +5000,7 @@ async function deletePayment(id){
     const {
         error
     } =
-    await supabaseClient
-        .from("payments")
-        .delete()
-        .eq("id",id);
+    await igeaTrash("payments",id);
 
 
     if(error){
@@ -5750,10 +5495,7 @@ async function deleteExpense(id){
     const {
         error
     } =
-    await supabaseClient
-        .from("expenses")
-        .delete()
-        .eq("id",id);
+    await igeaTrash("expenses",id);
 
 
     if(error){
@@ -6135,7 +5877,7 @@ async function saveWorkTask(){
 }
 async function deleteWorkTask(id){
     if(!confirm("Eliminare questo lavoro da eseguire?"))return;
-    const {error}=await supabaseClient.from("work_tasks").delete().eq("id",id); if(error){alert(error.message);return;}
+    const {error}=await igeaTrash("work_tasks",id); if(error){alert(error.message);return;}
     workTasks=workTasks.filter(t=>String(t.id)!==String(id)); renderWorkTasks();
 }
 function taskToAppointment(id){
@@ -7251,19 +6993,7 @@ async function deleteStoredDocumentFromArchive(id){
     const d=jobDocuments.find(x=>String(x.id)===String(id));
     if(!d || !confirm("Eliminare questo documento?"))return;
 
-    const rm=await supabaseClient.storage
-        .from("job-documents")
-        .remove([d.storage_path]);
-
-    if(rm.error){
-        alert(rm.error.message);
-        return;
-    }
-
-    const del=await supabaseClient
-        .from("job_documents")
-        .delete()
-        .eq("id",id);
+    const del=await igeaTrash("job_documents",id);
 
     if(del.error){
         alert(del.error.message);
@@ -7289,8 +7019,7 @@ async function openStoredDocument(id){try{const d=jobDocuments.find(x=>String(x.
 async function shareStoredDocument(id){try{const d=jobDocuments.find(x=>String(x.id)===String(id));if(!d)return;const url=await signedDocumentUrl(d);if(navigator.share)await navigator.share({title:d.name,url});else window.open(url,"_blank");}catch(e){if(e?.name!=="AbortError")alert(e.message)}}
 async function deleteStoredDocument(id){
     const d=jobDocuments.find(x=>String(x.id)===String(id));if(!d||!confirm("Eliminare questo documento?"))return;
-    const rm=await supabaseClient.storage.from("job-documents").remove([d.storage_path]);if(rm.error){alert(rm.error.message);return;}
-    const del=await supabaseClient.from("job_documents").delete().eq("id",id);if(del.error){alert(del.error.message);return;}
+    const del=await igeaTrash("job_documents",id);if(del.error){alert(del.error.message);return;}
     jobDocuments=jobDocuments.filter(x=>String(x.id)!==String(id));openJobDocuments(d.appointment_id);
 }
 function openAppointmentExpense(appointmentId){

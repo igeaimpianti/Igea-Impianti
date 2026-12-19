@@ -355,29 +355,12 @@ async function galleryRemoveAlbum(album,photos,owner){
  const prefix=owner+"/gallery/";
  if(photos.some(x=>!x.storage_path?.startsWith(prefix)||x.storage_path.split("/").some(part=>part===".."||part===".")))
   throw Error("Percorso di una foto non riconosciuto. Eliminazione annullata.");
- let cleanupFailed=false;
- for(let i=0;i<photos.length;i+=50){
-  const batch=photos.slice(i,i+50);
-  const removed=await supabaseClient.from("gallery_photos").delete().eq("album_id",album.id)
-   .in("id",batch.map(p=>p.id)).select("id,storage_path");
-  if(removed.error)throw removed.error;
-  const paths=removed.data.filter(x=>batch.some(y=>y.id===x.id&&y.storage_path===x.storage_path)).map(x=>x.storage_path);
-  for(const path of paths){galleryThumbs.delete(path);galleryLinks.delete(path);}
-  if(paths.length){
-   try{
-    const result=await supabaseClient.storage.from("job-documents").remove(paths);
-    if(result.error||result.data?.length!==paths.length)cleanupFailed=true;
-   }catch{cleanupFailed=true;}
-  }
-  if(paths.length!==batch.length)throw Error("Eliminazione incompleta. Ricontrolla le foto rimaste.");
- }
- if((await galleryAllPhotos(album)).length)throw Error("Sono state aggiunte altre foto. Album conservato.");
- const deleted=await supabaseClient.from("photo_albums").delete().eq("id",album.id).eq("user_id",owner).eq("title",album.title).select("id").single();
- if(deleted.error||!deleted.data)throw Error("Impossibile rimuovere l’album. Aggiorna la galleria e riprova.");
+ const result=await igeaTrash("photo_albums",album.id,photos.map(p=>p.id).sort());
+ if(result.error)throw result.error;
+ for(const p of photos){galleryThumbs.delete(p.storage_path);galleryLinks.delete(p.storage_path);}
  galleryAlbum=null;galleryViewerItems=[];
  await galleryRender();
- if(cleanupFailed)alert("Album rimosso dalla galleria. Non è stato possibile confermare la cancellazione di tutti i file nello spazio cloud.");
- else toast("Album eliminato");
+ toast("Album spostato nel Cestino");
 }
 function galleryOptions(album){
  const d=document.createElement("dialog"),owner=currentUser?.id;
@@ -418,7 +401,7 @@ function galleryOptions(album){
    }else if(action==="delete"){
     const detail=photos.length?" e tutte le "+photos.length+" foto":" vuoto";
     if(!confirm("Eliminare l’album «"+title+"»"+detail+"? Cliente, lavoro, documenti e pagamenti resteranno invariati.")){d.close();return;}
-    if(!confirm("Confermi la cancellazione definitiva di «"+title+"»? Non potrai annullarla.")){d.close();return;}
+    if(!confirm("Spostare «"+title+"» nel Cestino? Potrai ripristinarlo entro 30 giorni.")){d.close();return;}
     if(!live())return;
     deleting=true;d.querySelector('[data-act="cancel"]').disabled=true;
     progress("Eliminazione in corso…");
@@ -660,14 +643,12 @@ function galleryMoveViewer(delta){
 function galleryHideMenu(){const v=ge("galleryViewer");if(!v)return;const menu=v.querySelector(".gallery-viewer-menu");if(menu)menu.hidden=true;v.querySelector(".gallery-viewer-menu-button")?.setAttribute("aria-expanded","false");}
 async function galleryDeleteCurrent(){
  const item=galleryViewerItems[galleryViewerIndex];if(!item?.id)return;
- if(!confirm("Vuoi eliminare definitivamente questa fotografia? Questa operazione non può essere annullata."))return;
- const result=await supabaseClient.from("gallery_photos").delete().eq("id",item.id);
+ if(!confirm("Spostare questa foto nel Cestino per 30 giorni?"))return;
+ const result=await igeaTrash("gallery_photos",item.id);
  if(result.error){toast("Eliminazione non riuscita: "+result.error.message);return;}
  if(jobStore.get("cover-"+galleryAlbum).path===item.storagePath)jobStore.write("cover-"+galleryAlbum,{path:null});
  galleryThumbs.delete(item.storagePath);galleryLinks.delete(item.storagePath);
- const storage=await supabaseClient.storage.from("job-documents").remove([item.storagePath]);
- if(storage.error)toast("Foto rimossa dall’album, ma eliminazione del file non riuscita: "+storage.error.message);
- galleryCloseViewer();await galleryRender();toast("Foto eliminata");
+ galleryCloseViewer();await galleryRender();toast("Foto spostata nel Cestino");
 }
 function galleryCloseViewer(){
  galleryHideMenu();

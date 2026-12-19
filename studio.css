@@ -131,3 +131,7 @@ html[data-private]{background:#09172b}
 .draftStatus{display:block;margin:8px 0 12px;color:#72e3c2;font-size:13px;font-weight:600;line-height:1.5}
 #networkNote{border-color:#a88449;color:#ffe1ab;font-size:14px;line-height:1.5}
 #networkNote button{margin-left:10px;padding:9px;background:#ffdc91;color:#162338;width:auto}
+
+.sOfficeSearch{width:100%;margin:0 0 12px;text-align:left;min-height:44px}
+.sOfficeResults{display:grid;gap:6px;margin-block:8px}.sOfficeResults button{text-align:left;min-height:44px;overflow-wrap:anywhere}
+@media(max-width:600px){.sOfficeResults button,.sPlanCard .sButton{font-size:.92rem}.sOfficeSearch{font-size:.95rem}}

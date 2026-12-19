@@ -57,11 +57,11 @@ function ledger(type){
 }
 function overview(){
  const date=today(),start=date.slice(0,7)+"-01",prev=shift(start,-1),rows=entries();
- const m=summary(rows.filter(x=>x.date>=start&&x.date<=date)),old=summary(rows.filter(x=>x.date.startsWith(prev.slice(0,7))));
+ const m=summary(rows.filter(x=>x.date>=start&&x.date<=date)),old=summary(rows.filter(x=>x.date.startsWith(prev.slice(0,7))&&x.date<=prev.slice(0,8)+String(Math.min(Number(date.slice(-2)),Number(prev.slice(-2)))).padStart(2,"0")));
  const debt=round(receivables().reduce((sum,r)=>sum+r.value,0));
  const delta=round(m.net-old.net);
  $("sOverview").innerHTML=`<div class="sBar"><span class="sLabel">CASSA · ${monthName(date).toUpperCase()}</span>${button("Report PDF","report")}</div>
- <div class="sAmount">${cash(m.net)}</div><p class="sMuted">${delta>0?"+":""}${cash(delta)} rispetto a ${monthName(prev)} (mese intero)</p>
+ <div class="sAmount">${cash(m.net)}</div><p class="sMuted">${delta>0?"+":""}${cash(delta)} rispetto a ${monthName(prev)} (a parità di giorni)</p>
  <div class="sMetrics">${mini("Incassato",cash(m.inc))}${mini("Spese",cash(m.out))}${mini("Crediti totali",cash(debt))}</div>
  <small>Saldo fino a oggi. I crediti comprendono i lavori conclusi da saldare e le altre rate aperte.</small><div style="margin-top:12px"><svg class='sIcon' viewBox='0 0 24 24' aria-hidden='true'><path d='M3 7h18v13H3zM8 7V4h8v3M3 12h18m-10 0v2h2v-2'/></svg> ${button("Lavori e cantieri","jobs")}</div>`;
  $("sOverview").querySelectorAll(".sMetrics>div").forEach((el,i)=>{
@@ -69,6 +69,36 @@ function overview(){
   b.append(...el.childNodes);b.querySelector("small").append(" ›");
   b.onclick=()=>ledger(["in","out","credit"][i]);el.append(b);
  });
+}
+function dashboardPlan(key){
+ const now=today();
+ const planned=appointments.filter(a=>a.status==="programmato"&&a.date);
+ const pending=payments.filter(p=>p.due_date&&getPaymentStatus(p)!=="pagato");
+ const rows=(label)=>planned.filter(a=>a.date===label).map(a=>({kind:"appointment",id:a.id,label:clientName(a.client_id),detail:formatDate(a.date)+(a.time?" · "+a.time.slice(0,5):"")}));
+ const stock=planned.filter(a=>a.date>=now&&String(jobStore.get(a.id).materialsToBuy||"").trim()).map(a=>({kind:"materials",id:a.id,label:clientName(a.client_id),detail:jobStore.get(a.id).materialsToBuy}));
+ const callbacks=deadlines().filter(x=>x.kind==="quote"&&x.date<=shift(now,3)).map(x=>({kind:"quote",id:x.record,label:x.title,detail:formatDate(x.date)}));
+ const receipts=days=>pending.filter(p=>p.due_date>=now&&p.due_date<=shift(now,days-1)).sort((a,b)=>a.due_date.localeCompare(b.due_date)).map(p=>({kind:"payment",id:p.id,label:clientName(p.client_id||byId(appointments,p.appointment_id)?.client_id),detail:formatDate(p.due_date)+" · "+cash(Number(p.amount||0)),value:Number(p.amount||0)}));
+ const all={today:["Oggi",rows(now)],tomorrow:["Domani",rows(shift(now,1))],stock:["Materiali da acquistare",stock],callbacks:["Clienti da richiamare",callbacks],week:["Incassi previsti · 7 giorni",receipts(7),true],month:["Incassi previsti · 30 giorni",receipts(30),true]};
+ return key?all[key]:all;
+}
+function renderPlan(){
+ const el=$("sPlan");
+ if(!currentUser){el.hidden=true;return;}
+ el.hidden=false;
+ const plans=dashboardPlan(),keys=Object.keys(plans);
+ el.innerHTML='<h2>Pianifica il tuo lavoro</h2><div class="grid2">'+keys.map(key=>{
+  const [title,rows,amount]=plans[key];
+  return button(esc(title)+" · "+esc(amount?cash(rows.reduce((n,r)=>n+r.value,0)):rows.length)+" ›","planList",key);
+ }).join("")+'</div>';
+}
+function showPlan(key){
+ const config=dashboardPlan(key);if(!config)return;
+ const [title,rows]=config;
+ const d=panel(title,(rows.map((r,i)=>'<button type="button" class="dueRow" data-plan-row="'+i+'"><span><strong>'+esc(r.label)+'</strong><small>'+esc(r.detail)+'</small></span><i aria-hidden="true">›</i></button>').join("")||empty("Nessuna voce in questo elenco.")));
+ d.onclick=e=>{const el=e.target.closest("[data-plan-row]");if(!el)return;const row=rows[Number(el.dataset.planRow)];
+  if(row.kind==="materials"){const a=byId(appointments,row.id);if(!a)return;d.close();site(a);$("sMaterials")?.focus();}
+  else openRecord(row.kind,row.id,el);
+ };
 }
 function report(){
  const d=panel("Resoconto di cassa",`<div class="sPair"><label>Periodo<select id="sPeriod"><option value="month">Mese</option><option value="year">Anno</option></select></label>
@@ -148,6 +178,11 @@ function changeDate(b){
 }
 
 
+const DEFAULT_LABOR_RATE=12.50;
+function laborRate(){
+ const saved=jobStore.get("settings-labor-v1").hourly;
+ return typeof saved==="number"&&Number.isFinite(saved)&&saved>=0?saved:DEFAULT_LABOR_RATE;
+}
 function site(a){
  const db=jobStore.get(a.id),f=getJobFinancials(a),done=a.status==="completato";
  let extras=structuredClone(db.extras||[]),days=structuredClone(db.days||[]);
@@ -158,6 +193,7 @@ function site(a){
  <h3>Extra concordati</h3><div id="sExtras"></div>
  ${done?empty("Per i lavori conclusi gli importi sono consultabili dalla scheda pagamenti."):'<div class="sPair"><label>Lavorazione<input id="sExtraName"></label><label>Importo (€)<input type="number" step=".01" min=".01" id="sExtraValue"></label></div>'+button("+ Aggiungi extra","extra")}
  <h3>Materiali e altre spese</h3>${f.jobMovements.filter(x=>x.type!=="income").map(x=>line(formatDate(x.date)+" · "+x.description,cash(x.amount))).join("")||empty("Nessuna spesa collegata.")}
+ <label>Materiali da acquistare<textarea id="sMaterials" maxlength="1600" placeholder="Indica solo quello che manca per questo cantiere">${esc(db.materialsToBuy||"")}</textarea></label>
  <h3>Diario fotografico</h3><div id="sDiary"></div>
  <div class="sPair"><label>Giornata<input id="sDay" type="date" value="${today()}"></label><label>Ore (decimali)<input id="sHours" type="number" max="24" min="0" step=".01"></label></div>
  <label>Attività svolte<textarea id="sNote" placeholder="Descrivi l’intervento"></textarea></label>
@@ -169,10 +205,13 @@ function site(a){
  const total=()=>round(Number($("sBase").value)+extras.reduce((s,x)=>s+x.value,0));
  const hours=()=>round(Math.max(0,original)+days.reduce((s,x)=>s+x.hours,0));
  function draw(){
-  const price=total(),margin=round(price-f.expenses),count=new Set(days.map(x=>x.date)).size;
+  const price=total(),rate=laborRate(),labor=round(hours()*rate),margin=round(price-f.expenses-labor);
   $("sPct").textContent=$("sProgress").value+"%";
   $("sSiteMoney").innerHTML=`<div class="sMetrics">${mini("Concordato",cash(price))}${mini("Incassato",cash(f.collected))}${mini("Residuo",cash(Math.max(0,price-f.collected)))}</div>
-  ${line("Spese registrate",cash(f.expenses))}${line("Margine previsto",cash(margin))}${line(hours()+(hours()===1?" ora":" ore")+" · "+count+(count===1?" giornata":" giornate"),hours()?cash(margin/hours())+" / h":"—")}
+  ${line("Spese registrate",cash(f.expenses))}
+  ${line("Manodopera · "+hours()+" h × "+cash(rate),cash(labor))}
+  ${line(price?"Margine stimato · "+(100*margin/price).toLocaleString("it-IT",{maximumFractionDigits:1})+"%":"Margine stimato",cash(margin))}
+  ${!hours()?empty("Aggiungi le ore al diario per includere la manodopera."):""}
   ${price<f.collected?line("Eccedenza incassata",cash(f.collected-price)):""}<small>Importi registrati, prima di imposte e costi generali. IVA non scorporata.</small>`;
   $("sExtras").innerHTML=extras.map((x,i)=>line(x.name,cash(x.value))+(done?"":button("Rimuovi","removeExtra",i))).join("")||empty("Nessun extra.");
   $("sDiary").innerHTML=days.map((x,i)=>`<div class="sEntry">${line(formatDate(x.date),x.hours+" h")}<p>${esc(x.note)}</p>${x.paths?.length?button("Vedi "+x.paths.length+" foto","dailyPhotos",i):""}${x.files?.length?empty(x.files.length+" foto da caricare"):""}${button("Rimuovi voce","removeDay",i)}</div>`).join("")||empty("Aggiungi la prima giornata.");
@@ -233,7 +272,7 @@ function site(a){
     if(result.error||!result.data)throw Error("Importo non aggiornato. Controlla la rete o eventuali modifiche da un altro dispositivo.");
     a.amount=result.data.amount;
    }
-   jobStore.write(a.id,{base:Number($("sBase").value),progress:Number($("sProgress").value),extras,hours:hours(),days:days.map(({files,...v})=>v)});
+   jobStore.write(a.id,{base:Number($("sBase").value),progress:Number($("sProgress").value),extras,materialsToBuy:$("sMaterials").value.trim(),hours:hours(),days:days.map(({files,...v})=>v)});
    d.close();renderAll();window.studioOpenJob(a.id);notify("Cantiere salvato sul dispositivo.");
   }catch(err){alert(err.message);draw();}finally{d.inert=false;saving=false;}
  };
@@ -322,9 +361,16 @@ function clientExtras(c){
  const belongs=x=>String(x.client_id)===id||jobIds.has(String(x.appointment_id));
  const quotes=window.studioQuotes().filter(belongs),docs=jobDocuments.filter(belongs);
  const income=payments.filter(p=>belongs(p)&&getPaymentStatus(p)==="pagato").reduce((v,p)=>v+Number(p.amount),0)+expenses.filter(x=>belongs(x)&&x.type==="income").reduce((v,x)=>v+Number(x.amount),0);
+ const completed=jobs.filter(a=>a.status==="completato"),completedIds=new Set(completed.map(a=>String(a.id)));
+ const credit=completed.reduce((sum,a)=>sum+getJobFinancials(a).residual,0)+payments.filter(p=>belongs(p)&&!completedIds.has(String(p.appointment_id))&&getPaymentStatus(p)!=="pagato").reduce((sum,p)=>sum+Number(p.amount||0),0);
+ const tel=String(c.phone||"").replace(/[^0-9+]/g,""),validTel=/^\+?\d{7,15}$/.test(tel);
+ const wa=tel.startsWith("+")?tel.slice(1):tel.startsWith("00")?tel.slice(2):"39"+tel;
+ const service=deadlines().filter(x=>jobIds.has(String(x.record))&&["service","warranty"].includes(x.kind));
  const box=document.createElement("div");
  box.className="sCustomer";
- box.innerHTML=`<div class="sMetrics">${mini("Lavori",jobs.length)}${mini("Incassato",cash(income))}${mini("Preventivi",quotes.length)}</div>
+ box.innerHTML=`<div class="sMetrics">${mini("Lavori conclusi",completed.length)}${mini("Incassato",cash(income))}${mini("Da incassare",cash(credit))}</div>
+ <div class="sBar">${validTel?'<a class="sButton" href="tel:'+esc(tel)+'">Chiama</a><a class="sButton" href="https://wa.me/'+esc(wa)+'" rel="noopener noreferrer" target="_blank">WhatsApp</a>':""}</div>
+ <details><summary>Garanzie e manutenzioni · ${service.length}</summary>${service.map(x=>'<button type="button" class="dueRow" data-due="'+x.kind+'" data-record="'+esc(x.record)+'"><span><strong>'+esc(x.title.split(" · ")[0])+'</strong><small>'+esc(formatDate(x.date))+'</small></span><i aria-hidden="true">›</i></button>').join("")||empty("Nessuna scadenza registrata.")}</details>
  <details><summary>Lavori e cantieri · ${jobs.length}</summary>${jobs.map(a=>`<button class="sSlot" data-job-id="${esc(a.id)}"><b>${formatDate(a.date)}</b><span>${esc(jobDisplayTitle(a,c))}</span><i>›</i></button>`).join("")}</details>
  <details><summary>Preventivi · ${quotes.length}</summary>${quotes.map(x=>button(esc(x.quote_number)+" · "+cash(x.total)+" · "+esc(x.state)+" ›","quote",x.id)).join("")}</details>
  <details><summary>Documenti · ${docs.length}</summary>${docs.map(x=>button(esc(x.name),"doc",x.id)).join("")}</details>
@@ -386,14 +432,46 @@ function agendaExport(){
 }
 function options(){
  if(!currentUser)return;
+ const field=$("sLaborRate");
+ if(field&&document.activeElement!==field)field.value=laborRate();
  const on=igeaDevice.has(currentUser.id);
  $("sLock").innerHTML=button(on?"Disattiva blocco":"Attiva blocco dispositivo","device")+(on?button("Blocca ora","lock"):"");
  $("sAlertSwitch").innerHTML=button(localStorage.getItem("igea.alerts."+currentUser.id)==="on"?"Disattiva avvisi scadenze":"Attiva avvisi scadenze","notify");
 }
-function refresh(){overview();calendar();options();alerts();}
+function refresh(){overview();renderPlan();calendar();options();alerts();}
+function openOfficeSearch(){
+ const d=panel("Cerca in IGEA",'<label>Cliente, lavoro, importo o numero preventivo<input type="search" inputmode="search" aria-label="Cerca in IGEA" placeholder="Es. Rossi, 250, PR-2026"></label><div role="status" class="sMuted"></div><div class="sOfficeResults"></div>');
+ const input=d.querySelector("input"),message=d.querySelector("[role=status]"),results=d.querySelector(".sOfficeResults");
+ const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+ const cashSearch=v=>v==null?"":[cash(v),Number(v).toFixed(2),Number(v)].join(" ");
+ function draw(){
+  const q=norm(input.value),tokens=q.split(/\s+/);
+  results.replaceChildren();
+  if(q.length<2){message.textContent="Scrivi almeno due caratteri.";return;}
+  const rows=[];
+  const match=(kind,label,details,open)=>{
+   if(tokens.every(word=>norm([kind,label,details].join(" ")).includes(word)))rows.push({kind,label,open});
+  };
+  clients.forEach(c=>match("Cliente",c.name,c.city,()=>window.clientHistory(c.id)));
+  appointments.forEach(a=>match("Lavoro",jobDisplayTitle(a,findClient(a.client_id)),clientName(a.client_id)+" "+cashSearch(a.amount),()=>window.studioOpenJob(a.id)));
+  expenses.forEach(x=>match(x.type==="income"?"Entrata":"Spesa",x.description||"Movimento",clientName(x.client_id)+" "+cashSearch(x.amount)+" "+(x.category||""),b=>openRecord("movement",x.id,b)));
+  payments.forEach(x=>match("Pagamento",clientName(x.client_id||byId(appointments,x.appointment_id)?.client_id),cashSearch(x.amount)+" "+(x.due_date||""),b=>openRecord("payment",x.id,b)));
+  window.studioQuotes().forEach(x=>match("Preventivo",x.quote_number+" · "+clientName(x.client_id),(x.subject||"")+" "+cashSearch(x.total),b=>openRecord("quote",x.id,b)));
+  message.textContent=rows.length?(rows.length>30?"Prime 30 voci su "+rows.length:rows.length+" risultati"):"Nessun risultato.";
+  for(const item of rows.slice(0,30)){
+   const b=document.createElement("button");b.type="button";b.className="sButton";b.textContent=item.kind+" · "+item.label+" ›";
+   b.onclick=()=>{d.close();item.open(b);};results.append(b);
+  }
+ }
+ input.addEventListener("input",draw);draw();input.focus();
+}
+const officeSearch=document.createElement("button");
+officeSearch.type="button";officeSearch.className="sButton sOfficeSearch";officeSearch.textContent="Cerca cliente, lavoro, importo o preventivo";
+officeSearch.onclick=openOfficeSearch;
+$("dashboard").querySelector(".page-heading").after(officeSearch);
 $("appointmentsComposer").insertAdjacentHTML("beforebegin",'<section id="sCalendar" class="sPanel"></section>');
 $("sCalendar").onclick=e=>{const b=e.target.closest("[data-view],[data-step],[data-date]");if(b)changeDate(b);};
-$("dashboard").querySelector(".dashboard-filter").insertAdjacentHTML("beforebegin",'<section id="sOverview" class="sPanel"></section>');
+$("dashboard").querySelector(".dashboard-filter").insertAdjacentHTML("beforebegin",'<section id="sOverview" class="sPanel"></section><section id="sPlan" class="sPanel" hidden></section>');
 $("alerts").insertAdjacentHTML("beforebegin",'<button class="sButton" id="sUrgent" hidden></button>');
 function showDeadlines(){
  const due=deadlines().filter(x=>x.date<=shift(today(),x.days));
@@ -501,15 +579,22 @@ document.addEventListener("click",e=>{
 });
 $("sUrgent").onclick=showDeadlines;
 $("settings").querySelector(".page-heading").insertAdjacentHTML("afterend",`<section class="sPanel"><h2>Protezione e sincronizzazione</h2><p class="sMuted">Blocco locale all’apertura e dopo un minuto in secondo piano. Il dispositivo può richiedere biometria o codice.</p>
- <div id="sLock"></div><h3>Cantieri</h3><p class="sMuted" data-sync-status>${esc(jobStore.status())}</p>${button("Sincronizza ora","sync")}
+ <div id="sLock"></div><h3>Manodopera</h3><div class="sPair"><label>Costo orario (€)<input id="sLaborRate" type="number" min="0" max="9999" step=".01"></label><button id="sLaborSave" class="sButton" type="button">Salva tariffa</button></div><p class="sMuted">Usata per il margine del cantiere, non modifica incassi, spese o preventivi.</p><h3>Cantieri</h3><p class="sMuted" data-sync-status>${esc(jobStore.status())}</p>${button("Sincronizza ora","sync")}
  <h3>Promemoria</h3><p class="sMuted">Avvisi di incasso alla scadenza, preventivi tre giorni prima, manutenzioni e garanzie sette giorni prima. Il controllo avviene con l’app aperta. Per gli avvisi a app chiusa importa le scadenze nel tuo calendario. Ripeti l’esportazione dopo le modifiche.</p>
  <div id="sAlertSwitch"></div>${button("Esporta calendario","ics")}${button("Notifiche appuntamenti","push")}</section>`);
+$("sLaborSave").onclick=()=>{
+ const field=$("sLaborRate");
+ if(!field.value||!field.reportValidity())return;
+ try{jobStore.write("settings-labor-v1",{hourly:round(Number(field.value))});toast("Costo orario salvato");}
+ catch{alert("Non è stato possibile salvare la tariffa.");}
+};
 document.addEventListener("click",async e=>{
  const b=e.target.closest("[data-studio]");if(!b)return;
  const id=b.dataset.target;
  try{
   switch(b.dataset.studio){
    case "report":report();break;
+   case "planList":showPlan(id);break;
    case "jobs":showPage("jobs");break;
    case "site":site(byId(appointments,id));break;
    case "today":selected=today();calendar();break;
@@ -532,7 +617,7 @@ document.addEventListener("click",async e=>{
     else{
      localStorage.setItem(key,"on");
      if(window.Notification&&navigator.serviceWorker){
-      if(await Notification.requestPermission()==="granted")await navigator.serviceWorker.register("./sw.js?v=20261219-1");
+      if(await Notification.requestPermission()==="granted")await navigator.serviceWorker.register("./sw.js?v=20261219-2");
       else notify("Permesso negato. Consulta gli avvisi nella Panoramica.");
      }else notify("Notifiche non disponibili qui. Usa il calendario.");
     }
@@ -541,7 +626,7 @@ document.addEventListener("click",async e=>{
   }
  }catch(err){alert(err.name==="NotAllowedError"?"Verifica annullata o non disponibile.":err.message);}finally{if(!b.closest(".sPhotoTools"))b.disabled=false;}
 });
-window.addEventListener("igea:render",refresh);window.addEventListener("igea:quotes",alerts);
+window.addEventListener("igea:render",refresh);window.addEventListener("igea:quotes",()=>{renderPlan();alerts();});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
 setInterval(alerts,60000);
 refresh();

@@ -42,6 +42,7 @@ function save(k){
   let link=active[k];
   if(!link||!link.key.startsWith(prefix())||read(link.key)?.revision!==link.revision)
    link={key:prefix()+crypto.randomUUID()};
+  if(k==="appointments")d.requestId=read(link.key)?.requestId||null;
   d.at=Date.now();d.revision=crypto.randomUUID();
   localStorage.setItem(link.key,JSON.stringify(d));
   active[k]={key:link.key,revision:d.revision};
@@ -152,6 +153,14 @@ new MutationObserver(network).observe($("cloudStatus"),{childList:true,subtree:t
 for(const event of ["online","offline"])window.addEventListener(event,network);
 network();draw();
 window.workCopy={save,detach,done,draw,
+ appointmentRequestId(){
+  try{
+   const link=active.appointments,d=link&&read(link.key);
+   if(!d||d.revision!==link.revision)return null;
+   if(!d.requestId){d.requestId=crypto.randomUUID();localStorage.setItem(link.key,JSON.stringify(d));}
+   return d.requestId;
+  }catch{return null;}
+ },
  async submit(k,fn){
   if(busy.has(k))return;
   save(k);
