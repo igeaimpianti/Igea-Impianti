@@ -38,7 +38,7 @@ async function registerNotificationDevice(){
        Notification.permission !== "granted" || !currentUser) return false;
 
     notificationRegistration =
-        await navigator.serviceWorker.register("./sw.js?v=ii-20261219-13");
+        await navigator.serviceWorker.register("./sw.js?v=ii-20261219-14");
     await navigator.serviceWorker.ready;
 
     let subscription =
@@ -2089,6 +2089,10 @@ async function deleteProgrammedAppointment(id){
 function priorIncome(id){
     return Math.round(expenses.filter(x=>x.type==="income"&&String(x.appointment_id)===String(id)).reduce((n,x)=>n+Number(x.amount),0)*100)/100;
 }
+function completionRemaining(){
+    const field=$("completionAmount");
+    return Math.round((Number(field?.value||0)-Number(field?.dataset.prior||0))*100)/100;
+}
 const completionDraftFields=["completionAmount","completionExpense","paymentReceived","paymentMethod","depositAmount","installmentCount","firstDueDate"];
 function completionDraftKey(id){return currentUser?.id?"igea.completion."+currentUser.id+"."+id:null;}
 function forgetCompletion(id){
@@ -2107,7 +2111,7 @@ function bindCompletionDraft(id){
             if(String(draft.prior)!==field.dataset.prior||draft.version!==appointments.find(x=>x.id===id)?.updated_at){
                 note.textContent="Il lavoro è cambiato: ricontrolla importi e movimenti prima di chiuderlo.";
             }else{
-                for(const f of completionDraftFields)if($(f)&&typeof draft.values?.[f]==="string")$(f).value=draft.values[f];
+                for(const f of completionDraftFields)if($(f)&&typeof draft.values?.[f]==="string")$(f).value=f==="completionAmount"&&!draft.fullTotal?String(Math.round((Number(draft.values[f])+Number(draft.prior||0))*100)/100):draft.values[f];
                 selectCompletionPaymentType(draft.type==="installments"?"installments":"single");
                 for(let i=0;i<60;i++)if($("installmentAmount"+i)&&typeof draft.rates?.[i]==="string")$("installmentAmount"+i).value=draft.rates[i];
                 updateInstallmentTotals();updateCompletionNet();
@@ -2121,7 +2125,7 @@ function bindCompletionDraft(id){
             const values=Object.fromEntries(completionDraftFields.filter(f=>$(f)).map(f=>[f,$(f).value]));
             const rates=Array.from({length:60},(_,i)=>$("installmentAmount"+i)?.value??null);
             const version=appointments.find(x=>x.id===id)?.updated_at;
-            localStorage.setItem(key,JSON.stringify({at:Date.now(),version,prior:field.dataset.prior,values,rates,type:completionPaymentType}));
+            localStorage.setItem(key,JSON.stringify({at:Date.now(),version,prior:field.dataset.prior,values,rates,type:completionPaymentType,fullTotal:true}));
             note.textContent="Bozza salvata sul dispositivo. Verrà registrata solo dopo la conferma online.";
         }catch{note.textContent="Copia locale non riuscita. Non chiudere prima di salvare.";}
     };
@@ -2199,16 +2203,17 @@ function completeAppointment(id){
 
        <div class="item" style="margin:14px 0;border:1px solid #504331;border-radius:14px;padding:14px"><label for="completionPhotos" style="display:block;font-weight:750;margin-bottom:8px"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg> Fotografie del lavoro (facoltative)</label><input id="completionPhotos" type="file" accept="image/*" multiple style="width:100%"><div class="sub" style="margin-top:8px">L’album viene creato solo se scegli delle foto. Puoi aggiungerle anche dopo dalla scheda del lavoro.</div></div>
        <label>
-    ${priorIncome(id)?"Saldo da regolare dopo "+money(priorIncome(id))+" già incassati":"Importo totale del lavoro"}
+    Importo finale concordato
 </label>
 
 <input
-    id="completionAmount" data-prior="${priorIncome(id)}" value="${appointment.amount?getJobFinancials(appointment).residual:""}"
+    id="completionAmount" data-prior="${priorIncome(id)}" value="${Math.max(getJobFinancials(appointment).total,priorIncome(id))||""}"
     type="number"
     min="0"
     step="0.01"
     placeholder="0,00"
     oninput="updateInstallmentSummary(); updateCompletionNet()">
+${priorIncome(id)?`<p class="sub">Include ${money(priorIncome(id))} già incassati. Non saranno registrati di nuovo.</p>`:""}
 
 
 <label>
@@ -2369,13 +2374,8 @@ function completeAppointment(id){
             id="paymentReceived"
             onchange="updateInstallmentSummary()">
 
-            <option value="yes">
-                Sì, già pagato
-            </option>
-
-            <option value="no">
-                No, da pagare
-            </option>
+            <option value="no">No, resta da incassare</option>
+            <option value="yes">Sì, ho incassato il saldo</option>
 
         </select>
 
@@ -2648,7 +2648,7 @@ function updateInstallmentTotals(){
     if(completionPaymentType !== "installments") return;
 
     const total =
-        Number($("completionAmount")?.value || 0);
+        Math.max(0,completionRemaining());
 
     let deposit =
         Number($("depositAmount")?.value || 0);
@@ -2776,10 +2776,7 @@ function updateInstallmentSummary(forceRedistribute=false){
 
 
     const total =
-        Number(
-            $("completionAmount")
-            ?.value || 0
-        );
+        Math.max(0,completionRemaining());
 
 
     let deposit =
@@ -2980,10 +2977,7 @@ function updateInstallmentSummary(forceRedistribute=false){
 function updateCompletionNet(){
 
     const amount =
-        Number(
-            $("completionAmount")
-            ?.value || 0
-        );
+        Math.max(0,completionRemaining());
 
     const expense =
         Number(
@@ -3094,13 +3088,7 @@ async function confirmCompletion(id){
 
     const prior=priorIncome(id);
     if(prior!==Number($("completionAmount").dataset.prior||0)){alert("Incassi cambiati. Riapri il lavoro.");return;}
-    const amount =
-        Math.round(
-            Number(
-                $("completionAmount")
-                .value || 0
-            )*100
-        )/100;
+    const amount = completionRemaining();
 
 
     /*
@@ -3114,9 +3102,7 @@ async function confirmCompletion(id){
         amount < 0
     ){
 
-        alert(
-            "Inserisci un importo valido."
-        );
+        alert("L’importo finale deve essere valido e non inferiore agli incassi già registrati.");
 
         return;
 
@@ -4523,6 +4509,18 @@ window.saveJobMovement = async function(appointmentId,type){
         return;
     }
 
+    const receipt=$("jobMovementAmount")?.dataset.residualReceipt==="true";
+    const receiptButton=$("jobMovementAmount")?.closest("#modalContent")?.querySelector("button.success");
+    if(receipt){
+        if(!navigator.onLine){alert("Serve una connessione per registrare l’incasso.");return;}
+        const current=getJobFinancials(appointment);
+        if(appointment.status!=="completato"||current.jobPayments.some(p=>getPaymentStatus(p)!=="pagato")||amount>current.residual){
+            alert("Incasso non registrato: controlla il residuo e le rate aggiornate.");return;
+        }
+        if(receiptButton?.disabled)return;
+        if(receiptButton)receiptButton.disabled=true;
+    }
+
     const payload = {
 
         description:
@@ -4572,6 +4570,7 @@ window.saveJobMovement = async function(appointmentId,type){
         .single();
 
     if(error){
+        if(receiptButton)receiptButton.disabled=false;
         alert(
             "Errore salvataggio movimento:\n" +
             error.message
@@ -4583,9 +4582,7 @@ window.saveJobMovement = async function(appointmentId,type){
 
     renderAll();
 
-    openJobFinance(
-        appointment.id
-    );
+    if(receipt)closeModal();else openJobFinance(appointment.id);
 
     toast(
         type === "income"
