@@ -152,7 +152,7 @@ el("expenseCategory").insertAdjacentHTML("afterend",'<datalist id="proCosts"><op
 el("expenseCategory").setAttribute("list","proCosts");
 const dlg=document.createElement("dialog");dlg.addEventListener("cancel",e=>{if(dlg.inert)e.preventDefault();});dlg.id="proDialog";document.body.append(dlg);
 const open=(title,body)=>{
- dlg.innerHTML=`<div class="proLine"><h2>${title}</h2><button class="secondary" id="proClose">Chiudi</button></div>${body}<p id="proStatus" role="status"></p>`;
+ dlg.innerHTML=`<div class="proLine"><h2>${title}</h2><button class="secondary" id="proClose" aria-label="Chiudi">${igeaCards.icon("exit")}</button></div>${body}<p id="proStatus" role="status"></p>`;
  el("proClose").onclick=()=>dlg.close();dlg.showModal();
 };
 const status=t=>{if(el("proStatus"))el("proStatus").textContent=t;};
@@ -417,7 +417,7 @@ function show(b){
  const from=by("dashDateFrom").value,to=by("dashDateTo").value;
  const title=a?findClient(a.client_id)?.name||"Lavoro":"Movimenti di cassa";
  const subtitle=a?[a.date?"Lavoro del "+formatDate(a.date):"",a.notes||a.title].filter(Boolean).join(" · "):from&&to?formatDate(from)+" – "+formatDate(to):by("dashboardPeriod").selectedOptions[0].textContent;
- dialog.innerHTML=`<div class="cashHead"><div><h2 id="cashTitle">${esc(title)}</h2><p>${esc(subtitle)}</p></div><button id="cashClose" autofocus aria-label="Chiudi dettaglio">×</button></div>
+ dialog.innerHTML=`<div class="cashHead"><div><h2 id="cashTitle">${esc(title)}</h2><p>${esc(subtitle)}</p></div><button id="cashClose" autofocus aria-label="Chiudi dettaglio">${igeaCards.icon("exit")}</button></div>
  <div class="cashTop"><div role="status"><small id="cashCount"></small><strong id="cashAmount"></strong></div><button id="cashExport" aria-label="Esporta i movimenti visualizzati in CSV">↓ CSV</button></div>
  <div class="cashModes">${Object.entries(types).map(([v,t])=>`<button data-scope="${v}">${t}</button>`).join("")}</div>
  <div class="cashTools"><input id="cashSearch" type="search" aria-label="Cerca nei movimenti" placeholder="Voce o importo"><label>Giorno<input type="date" lang="it-IT" id="cashDate" aria-label="Filtra per giorno"></label></div>

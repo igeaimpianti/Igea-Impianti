@@ -12,7 +12,7 @@ const line=(key,val)=>`<div class="sLine"><span>${esc(key)}</span><b>${esc(val)}
 const empty=message=>`<p class="sMuted">${esc(message)}</p>`;
 function panel(title,body){
  const d=document.createElement("dialog");d.className="studioDialog";
- d.innerHTML=`<div class="sBar"><h2>${esc(title)}</h2><button class="sButton" aria-label="Chiudi" data-exit>Chiudi</button></div><div class="sBody">${body}</div>`;
+ d.innerHTML=`<div class="sBar"><h2>${esc(title)}</h2><button class="sButton" aria-label="Chiudi" data-exit>${igeaCards.icon("exit")}</button></div><div class="sBody">${body}</div>`;
  d.querySelector("[data-exit]").onclick=()=>d.close();
  d.onclose=()=>d.remove();d.onkeydown=e=>{if(["Tab","Escape"].includes(e.key))e.stopPropagation();};
  document.body.append(d);d.showModal();return d;
@@ -684,7 +684,7 @@ document.addEventListener("click",async e=>{
     else{
      localStorage.setItem(key,"on");
      if(window.Notification&&navigator.serviceWorker){
-      if(await Notification.requestPermission()==="granted")await navigator.serviceWorker.register("./sw.js?v=ii-20261220-18");
+      if(await Notification.requestPermission()==="granted")await navigator.serviceWorker.register("./sw.js?v=ii-20261220-19");
       else notify("Permesso negato. Consulta gli avvisi nella Panoramica.");
      }else notify("Notifiche non disponibili qui. Usa il calendario.");
     }

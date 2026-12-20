@@ -1,0 +1,80 @@
+@media screen{
+.iiGlyph{display:inline-block;width:19px;height:19px;flex-shrink:0;vertical-align:middle}
+body #modalContent:has(.iiBar){padding:15px 21px calc(21px + env(safe-area-inset-bottom));background:linear-gradient(148deg,#25201c,#181817 250px)!important;border-color:#49423b!important;overscroll-behavior:contain}
+body #modalContent:has(.iiBar):before{content:none}
+.iiBar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 17px;padding-bottom:12px;border-bottom:1px solid #ffffff15}
+body #modalContent .iiBar .iiReturn{display:inline-flex;align-items:center;gap:6px;min-height:44px;background:transparent;border:0;color:#ffb982;font-size:15px;font-weight:550;letter-spacing:-.02em;padding:0 8px 0 0;margin:0;box-shadow:none;width:auto}
+.iiReturn .iiGlyph{width:21px;height:21px}
+body #modalContent .iiBar .iiExit,body dialog.studioDialog .sBar button:is([data-exit][aria-label=Chiudi],.iiExit),body dialog #cashClose,body dialog #proClose,body dialog #deskClose,body #closeMore{
+display:inline-grid!important;place-items:center;flex:0 0 44px;width:44px!important;height:44px!important;min-height:44px!important;min-width:44px!important;background:radial-gradient(circle,#343230 59%,transparent 61%)!important;color:#f6eee7!important;border:0!important;box-shadow:none!important;border-radius:50%!important;padding:0!important;margin:0!important;font:400 23px/1 -apple-system,Arial,sans-serif}
+body .iiBar .iiExit .iiGlyph,body dialog .iiGlyph{width:20px;height:20px;stroke-width:2}
+body #modalContent .iiBar button:active,body .studioDialog [data-exit]:active{opacity:.7}
+.iiIdentity{display:flex;align-items:flex-start;gap:14px;margin:0 0 19px}
+.iiIdentity>div:last-child{min-width:0;overflow-wrap:anywhere;flex:1}
+.iiMedal{flex:0 0 49px;display:grid;place-items:center;height:49px;border-radius:16px;background:linear-gradient(145deg,#59331e,#30211a);border:1px solid #88502d;box-shadow:inset 0 1px #ffc18a22;color:#ffb072}
+.iiMedal svg{width:25px;height:25px}
+.iiOverline{font-size:10px;font-weight:700;color:#ffb47e;text-transform:uppercase;letter-spacing:.16em}
+body #modalContent .iiIdentity h2,body #modalContent .igea-detail .iiIdentity h2{color:#fffaf6;font:650 clamp(22px,5.8vw,28px)/1.15 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.04em;margin:4px 0}
+body #modalContent .iiIdentity p{font-size:15px;line-height:1.35;color:#ddd5ce;margin:5px 0;white-space:pre-line}
+.iiDate{display:flex;align-items:center;gap:7px;font-size:13px;color:#b8b2aa;margin-top:8px;font-variant-numeric:tabular-nums}
+.iiDate svg{width:15px;height:15px}
+.iiSummary{background:radial-gradient(ellipse at 108% -12%,#784225,transparent 71%),linear-gradient(126deg,#32241c,#281d16);border:1px solid #73472c;border-radius:22px;padding:0 18px;box-shadow:0 6px 24px #0002}
+.iiBalance{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:116px}
+.iiPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-top:1px solid #fbd3b127;padding:15px 0}
+body #modalContent .iiAmount,body #modalContent .iiGauge{background:none;border:0;border-radius:0;text-align:left;width:100%;margin:0;padding:0;box-shadow:none;min-width:0;min-height:44px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:6px;white-space:normal}
+body #modalContent .iiAmount span{display:flex;align-items:center;gap:3px;color:#e0d4c9;font-weight:500;line-height:1.3;font-size:13px}
+.iiAmount span svg{width:14px;height:14px;opacity:.76}
+.iiAmount strong{font-size:clamp(17px,4.9vw,22px);font-weight:620;letter-spacing:-.035em;color:#fff9f3;line-height:1.12;overflow-wrap:anywhere;max-width:100%;font-variant-numeric:tabular-nums}
+body #modalContent .iiBalance .iiAmount strong{font-size:clamp(25px,8vw,35px);font-weight:630;letter-spacing:-.05em;color:#ffbc80}
+body #modalContent .iiGauge{position:relative;align-items:center;flex:0 0 83px;width:83px;height:83px;color:#fff7f0;gap:1px}
+body #modalContent .iiGauge svg{width:100%!important;height:100%!important;max-width:none;position:absolute;inset:0;fill:none;stroke-width:5;transform:rotate(-90deg);stroke:#f9d1ac33}
+.iiGauge circle+circle{stroke:#6df0b8;stroke-linecap:round}
+.iiGauge b{font-size:18px;letter-spacing:-.025em}
+.iiGauge span{font-size:10px;color:#e6d9cd;font-weight:450}
+body #modalContent .iiPair button+button{border-left:1px solid #ffffff20;padding-left:17px}
+body #modalContent .iiPair button:first-child{padding-right:7px}
+.iiPair .iiAmount[data-tap=received] strong,.iiPair .iiAmount[data-tap=net] strong{color:#79f1bc}
+.iiPair .iiAmount[data-tap=spent] strong,.iiPair .iiAmount[data-tap=net][data-loss] strong{color:#ffa18f}
+.iiTotals{background:#242423;border:1px solid #383835;border-radius:18px;margin:10px 0 14px;padding:15px 18px}
+.iiControls{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+body #modalContent .iiControls button,body #modalContent .iiRecords .actions button,body #modalContent .igea-detail [data-pay-action],body .igea-job-card [data-pay-action]{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 9px;border-radius:15px;font-size:14px;font-weight:600;letter-spacing:-.01em;line-height:1.2}
+body #modalContent .iiControls [data-fin-action=income]{background:#153b2e;color:#89f9c2;border:1px solid #28644b}
+body #modalContent .iiControls [data-fin-action=expense]{background:#42231f;color:#ffae9f;border:1px solid #763d34}
+body #modalContent .iiControls [data-fin-action=edit]{grid-column:1/-1;background:#292623;border:1px solid #443e39;color:#fff5ee}
+.iiControls [data-fin-action=edit] svg{color:#ffb279;width:17px}
+body #modalContent .iiSection{display:flex;align-items:center;gap:10px;margin:21px 0 11px;font-size:17px;font-weight:600;line-height:1.25;color:#faf6f0;letter-spacing:-.025em}
+.iiSection svg{color:#fbb07a;width:21px;height:21px}
+.iiSection span{margin-left:auto;color:#d9d3ca;display:grid;place-items:center;border-radius:10px;background:#ffffff0e;min-width:26px;height:24px;padding:0 7px;font-size:12px;font-weight:550}
+body .iiRecords .empty{color:#b4aea7;background:#ffffff04;border:1px dashed #ffffff22;border-radius:14px;text-align:left;padding:14px;margin:0;font-size:13px;line-height:1.45}
+body #modalContent .iiRecords .item{border-radius:17px;padding:15px;margin-bottom:9px}
+body #modalContent .iiRecords .item .actions{gap:9px;margin:10px 0 0}
+body #modalContent .iiRecords .item .actions button{min-height:44px;font-size:13px}
+body #modalContent .iiRecords .danger{color:#ffa999;border:1px solid #623a33;background:#391f1c}
+body #modalContent .igea-detail [data-pay-action=trash]{display:flex}
+body #modalContent .igea-detail .igea-job-numbers>span{border-radius:15px;border-bottom-width:1px;padding:13px 22px 13px 14px}
+body #modalContent .igea-detail .igea-job-numbers b{font-size:18px;font-weight:620;letter-spacing:-.035em}
+body #modalContent .igea-detail .igea-job-numbers>span:nth-child(2) b{color:#7df2bc}
+body #modalContent .igea-detail .igea-job-numbers>span:nth-child(3) b{color:#ffbb74}
+body #modalContent .igea-detail .igea-job-numbers>span:nth-child(4) b{color:#ffa08c}
+body #modalContent h2,body .studioDialog>.sBar h2,body #proDialog .proLine h2,body #deskTitle,body #cashTitle{font:630 22px/1.2 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.035em}
+body #modalContent :is(h2,h3) svg.sIcon{margin-right:8px;vertical-align:-.13em;color:#ffad77;flex-shrink:0}
+body dialog.studioDialog>.sBar{padding:10px 15px 10px 20px;background:#211e1b}
+body .studioDialog>.sBar h2{font-size:20px;margin:0}
+body #modalContent .actions button,body #modalContent .igea-detail-actions button{min-height:46px;border-radius:14px}
+@media(max-width:720px){
+body #modalContent:has(.iiBar){padding:11px 17px calc(20px + env(safe-area-inset-bottom));max-height:calc(96dvh - env(safe-area-inset-top));border-radius:27px 27px 0 0;border-bottom:0}
+.iiBar{margin:0 0 15px;padding-bottom:9px}
+}
+@media(max-width:365px){
+body #modalContent:has(.iiBar){padding-inline:13px}
+.iiSummary,.iiTotals{padding-inline:13px}
+body #modalContent .iiAmount span{font-size:12px}
+body #modalContent .iiPair button+button{padding-left:12px}
+.iiIdentity{gap:10px}
+.iiMedal{flex-basis:42px;height:42px}
+}
+@media(prefers-reduced-motion:no-preference){
+.iiBar button,.iiControls button,.iiAmount,.iiGauge{transition:opacity .15s,transform .15s}
+.iiBar button:active,.iiControls button:active,.iiAmount:active,.iiGauge:active{opacity:.8;transform:scale(.97)}
+}
+}

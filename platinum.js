@@ -17,7 +17,7 @@
  document.querySelector(".header-tools").prepend(add);
  add.onclick=()=>{
   const dialog=document.createElement("dialog");dialog.className="studioDialog ii-actions";
-  dialog.innerHTML='<div class="sBar"><h2>Nuova registrazione</h2><button class="sButton">Chiudi</button></div><div class="sBody"></div>';
+  dialog.innerHTML='<div class="sBar"><h2>Nuova registrazione</h2><button class="sButton iiExit" aria-label="Chiudi">'+igeaCards.icon("exit")+'</button></div><div class="sBody"></div>';
   dialog.querySelector("button").onclick=()=>dialog.close();
   dialog.onclose=()=>dialog.remove();
   for(const src of [dash.querySelector(".new-appointment"),...buttons]){
