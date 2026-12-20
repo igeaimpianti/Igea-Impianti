@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" fill="none">
+<defs>
+ <radialGradient id="halo"><stop stop-color="#ff9953" stop-opacity=".85"/><stop offset=".37" stop-color="#ff802b" stop-opacity=".34"/><stop offset=".72" stop-color="#ff7238" stop-opacity=".08"/><stop offset="1" stop-color="#ff7238" stop-opacity="0"/></radialGradient>
+ <linearGradient id="arc" x2="1" y2="1"><stop stop-color="#ffcd90"/><stop offset=".3" stop-color="#fa713a"/><stop offset=".6" stop-color="#ffce97" stop-opacity=".22"/><stop offset="1" stop-color="#ffe2aa"/></linearGradient>
+ <linearGradient id="metal" x1="0" x2=".42" y2="1"><stop stop-color="#fffadf"/><stop offset=".29" stop-color="#ffb26a"/><stop offset=".47" stop-color="#ff7c37"/><stop offset=".53" stop-color="#ffb765"/><stop offset=".71" stop-color="#fff4c9"/><stop offset="1" stop-color="#fc7929"/></linearGradient>
+ <linearGradient id="front" x1="0" x2=".78" y1=".1" y2="1"><stop stop-color="#fff7d4"/><stop offset=".35" stop-color="#ffb555"/><stop offset=".62" stop-color="#fa5b17"/><stop offset=".9" stop-color="#ff9d49"/></linearGradient>
+ <path id="bolt" d="M215 61 108 194 171 194 139 300 257 155 191 155Z"/>
+ <path id="track" d="M179 22A158 158 0 0 1 331 136L350 153M170 300A121 121 0 0 1 75 119L63 97V53"/>
+</defs>
+<circle cx="180" cy="180" r="180" fill="url(#halo)"/>
+<g stroke="url(#arc)" stroke-width="1.25">
+ <circle cx="180" cy="180" r="143" opacity=".42"/><circle cx="180" cy="180" r="133" opacity=".42" stroke-dasharray="2 7"/>
+ <circle cx="180" cy="180" r="106" opacity=".7" stroke-width="2.5" stroke-dasharray="106 12 26 40 127 48"/>
+ <circle cx="180" cy="180" r="97" opacity=".5"/><circle cx="180" cy="180" r="85" opacity=".3"/>
+ <use href="#track"/><use href="#track" transform="rotate(180 180 180)"/>
+ <path d="M240 82 293 29H360M269 103 307 65H360M252 277 285 310H360M55 199H28L-5 232M107 74 66 33H10"/>
+</g>
+<g fill="#ffd7a3"><circle cx="240" cy="82" r="3"/><circle cx="269" cy="103" r="3"/><circle cx="252" cy="277" r="4"/><circle cx="55" cy="199" r="3"/><circle cx="107" cy="74" r="4"/><circle cx="85" cy="275" r="3"/><circle cx="289" cy="215" r="3"/></g>
+<use href="#bolt" fill="#792809" transform="translate(6 7)" stroke="#ff883b" stroke-width="2"/>
+<use href="#bolt" fill="url(#metal)" stroke="#fff1bc" stroke-width="2"/>
+<path d="M215 61 191 155 172 171 132 183Z" fill="url(#front)"/>
+<path d="M257 155 139 300 191 180Z" fill="url(#front)"/>
+<path d="M108 194 172 171 257 155 191 180 171 194Z" fill="#fff4cb" opacity=".44"/>
+<path d="M139 300 171 194 191 180Z" fill="#ffeac0"/>
+</svg>

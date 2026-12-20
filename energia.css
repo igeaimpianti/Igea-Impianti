@@ -1,0 +1,117 @@
+@media screen{
+body,body[data-auth=ready]{--gold:#ffaf74;--sky:#ffae70;--green:#63efba;--amber:#ffc065;--red:#ff9184;--bg:#100f0e;--line:#393530;--edge:#403b36;accent-color:#ff9256;background:#100f0e}
+body[data-auth=ready] header,body .sidebar,body[data-auth=ready] .mobile-nav{background:#121210!important;border-color:#39342f!important}
+body .ii-logo,body .sidebar-brand,body .igea-header-home{background:#121210!important}
+body[data-auth=ready] header{box-shadow:0 6px 26px #09070542!important}
+body .header-tools .ii-add,body[data-auth=ready] .primary,body .studioDialog .primary,body #loginButton,body .blue,body #dashboard .new-appointment{background:linear-gradient(115deg,#ffd295,#ff9554 65%,#ff7b4c)!important;color:#291406!important;border:1px solid #ffc28e!important;box-shadow:0 5px 22px #ff712418,inset 0 1px #fff5!important}
+body :is(.header-tools .icon-button,.header-tools .avatar){color:#ffc18d!important;border-color:#48392e!important;background:#29211c!important}
+body .nav-caption,body .eyebrow,body .section-label,body #todayLabel,body .sLabel{color:#ffb079!important}
+body[data-auth=ready] .page-heading h1,.ii-tools h2,body #sPlan h2,.studioDialog h2,body .loginbox h1{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;font-weight:650;letter-spacing:-.046em}
+body .nav button.active,body[data-auth=ready] .mobile-nav button.active,body .nav button:hover{background:#39241a!important;color:#ffb783!important;border-color:#583521!important}
+body .nav button.active svg,body .mobile-nav button.active svg,body #moreMenu>button svg{color:#ff9e61}
+body .sidebar button.active{box-shadow:inset 3px 0 #ff9250!important}
+body .mobile-nav button.active:before{background:#ff985b;box-shadow:0 0 10px #ff781f}
+body[data-auth=ready] .mobile-nav button{font-size:10px;font-weight:550}
+body .mobile-nav button:not(.active){color:#c1bdb7}
+body #dashboard .sOfficeSearch{background:#1d1b19;border-color:#3a3530;color:#d4ccc3;border-radius:15px;justify-content:flex-start;padding-inline:16px}
+#dashboard .sOfficeSearch svg{color:#ffab79}
+#dashboard .opNav{grid-template-columns:1.55fr 1.12fr .98fr;gap:7px;max-width:none;margin:10px 0 16px}
+#dashboard .opNav .bizLaunch,#dashboard .opNav .sButton:not(#opLive){min-height:50px;border-radius:14px;justify-content:center;line-height:1.15;padding:6px;gap:7px;font-size:13px;font-weight:600;background:#24211f;color:#f5ebe1;border:1px solid #413a33}
+#dashboard .opNav .bizLaunch{grid-column:auto;background:linear-gradient(118deg,#113e32,#183129);color:#89fac9;border-color:#22634e}
+#dashboard .opNav .bizLaunch span{flex:none;color:inherit;font:inherit}
+#dashboard .bizLaunch i{display:none}
+body #sUrgent{color:#ffb59c;background:linear-gradient(90deg,#402019,#291c18);border:1px solid #723427;margin:0 0 14px;gap:9px}
+body #sUrgent:before{content:"";width:7px;height:7px;border-radius:50%;background:#ff865a;box-shadow:0 0 0 4px #ff84401e}
+#opCards .dispatch{border:1px solid #855233;border-radius:23px;background:#1f1814;box-shadow:0 14px 35px #0003}
+body #dashboard #nextAppointmentCard{background:radial-gradient(ellipse at 98% 70%,#99401a 0%,transparent 54%),linear-gradient(118deg,#291a13,#512513 76%,#2e1912);color:white;min-height:188px;padding:24px;border:0;border-radius:0}
+body #dashboard #nextAppointmentCard:after{background:url("assets/energia.svg") right -14px center/auto min(100%,302px) no-repeat;opacity:1;mask-image:linear-gradient(90deg,transparent 48%,#000 67%)}
+body #dashboard #nextAppointmentCard :is(h2,strong){color:#fff7eb;max-width:65%;text-shadow:0 2px 6px #371506}
+body #dashboard #nextAppointmentCard :is(p,small){color:#f5d5bf;max-width:58%}
+body #dashboard #nextAppointmentCard .dispatchHint{color:#ffc090}
+#dashboard #nextAppointmentCard .dispatchHint:before{background:#ffae66;box-shadow:0 0 0 4px #ffb05d24,0 0 12px #fc8e3f}
+body #dashboard #nextAppointmentCard .fieldActions :is(a,button){color:#fff8ee;background:#361d13;border-color:#c0835c}
+body #dashboard #nextAppointmentCard .fieldActions :first-child{color:#341804;background:#ffd4ac;border-color:transparent}
+body #dashboard #priorities{background:#241e19;border:none;border-top:1px solid #ffd1ab33;border-radius:0}
+body #dashboard #priorities button{color:#e0cdc0;border-color:#514236}
+body #dashboard #priorities button:first-child b{color:#78f3b9}
+body #dashboard #priorities button:nth-child(2) b{color:#ffbe72}
+body #dashboard #priorities button:last-child b{color:#ff9382}
+#dashboard .quick-grid button:nth-child(1),.opGrid button:nth-child(1){--tone:#6bf6c1;--shade:#103f30}
+#dashboard .quick-grid button:nth-child(2),.opGrid button:nth-child(2){--tone:#ffb071;--shade:#4c2817}
+#dashboard .quick-grid button:nth-child(3),.opGrid button:nth-child(3){--tone:#ecadff;--shade:#402044}
+#dashboard .quick-grid button:nth-child(4),.opGrid button:nth-child(4){--tone:#ffe071;--shade:#443614}
+body #dashboard .quick-grid button,body .opTools .opGrid button.sButton{isolation:isolate;overflow:hidden;position:relative;background:linear-gradient(125deg,var(--shade),#1d1b1a)!important;border:1px solid color-mix(in srgb,var(--tone) 28%,#211e1a)!important;color:#fffaf6;gap:12px;border-radius:18px}
+body #dashboard .quick-grid button:before,body .opTools .opGrid button:before{content:"";position:absolute;inset:auto -44px -72px auto;width:142px;height:142px;background:repeating-radial-gradient(circle,transparent 0 7px,var(--tone) 8px,transparent 9px);opacity:.11;z-index:-1}
+body #dashboard .quick-grid button svg:first-child,body .opTools .opGrid button svg{color:var(--tone);stroke:var(--tone);height:24px;width:24px}
+body #dashboard .quick-grid button svg:last-child{color:var(--tone)}
+body #dashboard .quick-grid button span{font-size:14px}
+body[data-auth=ready] #sOverview,body .bizHero,.studioDialog #opClock,.studioDialog .opMonth{background:radial-gradient(ellipse at 100% 0%,#1d6548,transparent 77%),linear-gradient(130deg,#102b23,#15221d)!important;border:1px solid #30634b!important;color:#f5fff8}
+body #sOverview :is(.sLabel,.sAmount),body .bizHero :is(strong,small),.studioDialog #opClock output,.studioDialog .opMonth strong{color:#91ffcc!important}
+body .bizHero p,body #sOverview .sMuted,.studioDialog .opMonth span,#opClock small{color:#cbeedb!important}
+body #sOverview .sMetrics>div{background:#091e18ab;border-color:#43836970}
+body .bizHero progress{accent-color:#72ffbd}
+body .bizHero progress::-webkit-progress-value{background:#72ffbd}
+body #sOverview .sMetrics>div:nth-child(3) b{color:#ffce85}
+body #opLive,body #opClock button[data-op=start],body #opClock button[data-op=resume],body #opClock button[data-op=finish]{background:#78f0bb!important;border-color:#9cfdce;color:#0a2b20!important}
+body .legend-dot.income{background:#63efba}
+body .legend-dot.expense{background:#ff916a}
+}
+@media screen{
+body[data-auth=ready] :is(.sPanel,.proPanel,.card,.item,.stat,.composer,.igea-job-card,.modalbox,.sHero,.sEntry,.more-menu,.quote-row,.sCustomer details,.sSlot),body dialog:not(#galleryViewer){background:#1c1b19!important;border-color:#393632!important}
+body[data-auth=ready] :is(.sPanel,.proPanel,.igea-job-card,.composer){background:linear-gradient(130deg,#23201d,#191918 65%)!important}
+body[data-auth=ready] :is(.item,.sHero,.sEntry,.sSlot,.sCustomer details){background:#252320!important}
+body[data-auth=ready] :is(.sButton,.secondary,.igea-tabs button,.quote-tabs button).active,body[data-auth=ready] [aria-pressed=true]:not(.gallery-tile){background:#4b2919!important;color:#ffbc87!important;border-color:#965634!important}
+body #sCalendar .sDays button[data-date][aria-pressed=true]{background:#ff985d!important;color:#281406!important;box-shadow:none}
+body #sCalendar .sDays .isToday{box-shadow:inset 0 0 0 1px #ff935b}
+body #sCalendar .sDays i,.studioDialog .sProgress b,body .sSlot b,body .sSlot i{color:#7ef4c0}
+body #sCalendar .sSlot{border-left:3px solid #61d99e!important}
+body #sCalendar .sDays small,body .sDateNav button[data-step],body .composer summary,body .sBar .sLabel{color:#ffb379!important}
+body .studioDialog>.sBar{background:linear-gradient(105deg,#342016,#1b1a18);border-bottom-color:#5b3b29}
+body .studioDialog .sBar h2{color:#ffe8d6}
+body .bizTiles div:nth-child(1) b,.bizRank b,.bizClient b{color:#7bf0b7}
+body .bizTiles div:nth-child(2) b,.loss{color:#ff947a}
+body .bizTiles div:nth-child(3) b{color:#edb4f8}
+body .bizTiles div:nth-child(4) b{color:#ffce85}
+body #moreMenu>button svg:first-child{background:#ff97531a;border-radius:10px;width:33px;height:33px;padding:7px}
+body #moreMenu>button:nth-of-type(even) svg:first-child{background:#63efba19;color:#7af2bf}
+body #loginScreen{background:radial-gradient(ellipse at 92% -10%,#713116,transparent 58%),radial-gradient(ellipse at 0% 115%,#134639,transparent 52%),#100f0e}
+body #loginScreen .login-side{background:transparent}
+body #loginScreen .login-art{background:linear-gradient(125deg,#ffdfb6,#ff9261)}
+body #loginScreen #togglePassword{color:#ffb582}
+body :is(button,input,select,textarea,a):focus-visible{outline:2px solid #ffab73!important;outline-offset:3px}
+}
+@media screen and (max-width:720px){
+body #dashboard #nextAppointmentCard{padding:18px;min-height:169px}
+body #dashboard #nextAppointmentCard:after{background-position:right -16px center;background-size:51% auto}
+body #dashboard .opNav .bizLaunch,body #dashboard .opNav .sButton:not(#opLive){font-size:12px;padding:5px 3px}
+#dashboard .opNav .bizLaunch span{max-width:74%}
+body #dashboard .page-heading h1{font-size:clamp(23px,7vw,34px)}
+body #dashboard .page-heading{align-items:center}
+body #dashboard .opNav{grid-template-columns:1.55fr 1.06fr 1fr}
+body #dashboard .opNav .bizLaunch{gap:4px}
+body #dashboard .opNav .bizLaunch svg{width:17px}
+body #dashboard #nextAppointmentCard strong{font-size:clamp(22px,6.65vw,31px)}
+body #dashboard #nextAppointmentCard h2{font-size:20px}
+}
+@media screen and (max-width:365px){
+body #dashboard .opNav .bizLaunch svg{display:none}
+body #dashboard .opNav .bizLaunch,body #dashboard .opNav .sButton:not(#opLive){font-size:11px}
+body[data-auth=ready] .mobile-nav button{font-size:9px}
+}
+@media screen and (max-width:365px){
+body .header .breadcrumb .igea-header-home{width:93px!important;min-width:0}
+body .header-tools{gap:5px}
+body .header{padding-inline:9px!important;min-height:64px}
+body #dashboard .quick-grid button{padding:12px}
+body #dashboard .quick-grid button span{font-size:13px}
+}
+@media screen{
+body .opTable>*:nth-last-child(-n+4),body .opTable>*:nth-child(-n+4){color:#82efbe}
+body .sProgress progress{accent-color:#72e8ac}
+body .sProgress progress::-webkit-progress-value{background:linear-gradient(95deg,#119462,#7effbc)}
+body #alertCount{background:#71361f;color:#ffd2af}
+body #opList+.opBtns button[data-op=save]{background:#ffaf74!important;color:#221407}
+body .bizWeek input:checked+span{background:#89ebc3}
+body .opTools .opGrid button svg{flex-shrink:0}
+body #dashboard .quick-grid button:before,body .opTools .opGrid button:before{inset:0;background:repeating-radial-gradient(circle at calc(100% - 27px) 100%,transparent 0 7px,var(--tone) 8px,transparent 9px);width:auto;height:auto;mask-image:linear-gradient(to left,#000,transparent 78%)}
+}

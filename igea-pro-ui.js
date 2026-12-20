@@ -433,7 +433,7 @@ function renderCashflow(){
  for(let i=0;i<4;i++){const y=top+plotH*i/3,value=scale*(1-i/3);const label=new Intl.NumberFormat('it-IT',{notation:maximum>=10000?'compact':'standard',maximumFractionDigits:0}).format(value);svg+='<line x1="'+left+'" y1="'+y+'" x2="'+(w-right)+'" y2="'+y+'" stroke="#262628" stroke-dasharray="3 5"/><text x="'+(left-9)+'" y="'+(y+3)+'" text-anchor="end" fill="#b5b2ae" font-size="9" font-family="sans-serif">'+escapeHTML(label)+' €</text>';}
  months.forEach((m,i)=>{
   const cx=left+groupW*(i+.5),base=top+plotH,barW=14;
-  for(const [idx,value,color] of [[0,m.incoming,'#e4c795'],[1,m.outgoing,'#92908e']]){const bh=value/scale*plotH;svg+='<rect x="'+(cx+(idx===0?-17:3))+'" y="'+(base-bh)+'" width="'+barW+'" height="'+Math.max(value>0?2:0,bh)+'" rx="3" fill="'+color+'"><title>'+escapeHTML(m.label+' · '+(idx===0?'Entrate: ':'Uscite: ')+money(value))+'</title></rect>';}
+  for(const [idx,value,color] of [[0,m.incoming,'#63efba'],[1,m.outgoing,'#ff916a']]){const bh=value/scale*plotH;svg+='<rect x="'+(cx+(idx===0?-17:3))+'" y="'+(base-bh)+'" width="'+barW+'" height="'+Math.max(value>0?2:0,bh)+'" rx="3" fill="'+color+'"><title>'+escapeHTML(m.label+' · '+(idx===0?'Entrate: ':'Uscite: ')+money(value))+'</title></rect>';}
   svg+='<text x="'+cx+'" y="181" text-anchor="middle" fill="#b5b2ae" font-size="10" font-family="sans-serif">'+escapeHTML(m.label.toUpperCase())+'</text>';
  });
  svg+='</svg>';byId('cashflowChart').innerHTML=svg;
