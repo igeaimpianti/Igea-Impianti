@@ -38,7 +38,7 @@ async function registerNotificationDevice(){
        Notification.permission !== "granted" || !currentUser) return false;
 
     notificationRegistration =
-        await navigator.serviceWorker.register("./sw.js?v=ii-20261219-15");
+        await navigator.serviceWorker.register("./sw.js?v=ii-20261220-16");
     await navigator.serviceWorker.ready;
 
     let subscription =
@@ -1048,6 +1048,7 @@ async function updateClient(id){
     }
 
 
+    custodia.remember("client",id,findClient(id),data);
     clients =
         clients.map(
             client =>
@@ -2039,6 +2040,7 @@ async function saveProgrammedAppointmentEdit(id){
         return;
     }
 
+    custodia.remember("plan",id,appointment,data);
     officina.storePlan(id,opPlan);
     appointments = appointments.map(
         item => String(item.id) === String(id) ? data : item

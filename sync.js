@@ -11,8 +11,10 @@ const setStatus=text=>{
 function write(id,value){
  if(!uid())throw Error("Accedi per registrare il lavoro.");
  const db=read(uid());
+ const prev=db[id];
  db[id]={...db[id],...value,stamp:Date.now(),change:Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-")};
  localStorage.setItem(key(uid()),JSON.stringify(db));
+ if(prev&&appointments.some(a=>String(a.id)===String(id)))window.custodia?.remember(Object.hasOwn(value,"days")?"job":"setup",id,prev,value);
  setStatus("Salvato sul dispositivo · sincronizzazione in attesa");
  clearTimeout(timer);timer=setTimeout(sync,550);
 }

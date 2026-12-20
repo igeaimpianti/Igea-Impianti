@@ -183,18 +183,20 @@ function laborRate(){
  const saved=jobStore.get("settings-labor-v1").hourly;
  return typeof saved==="number"&&Number.isFinite(saved)&&saved>=0?saved:DEFAULT_LABOR_RATE;
 }
-function site(a){
+function site(a,prior=null){
  const db=jobStore.get(a.id),f=getJobFinancials(a),done=a.status==="completato";
- let extras=structuredClone(db.extras||[]),days=structuredClone(db.days||[]);
+ const source=prior||db;
+ let extras=structuredClone(source.extras||[]),days=structuredClone(source.days||[]);
  const base=round(f.total-extras.reduce((n,x)=>n+x.value,0));
  if($("sSiteMoney"))return;
  const d=panel("Cantiere",`${officina.tools(a)}<div class="sHero"><small>${esc(formatDate(a.date))} · ${done?"Completato":"In corso"}</small><h3>${esc(clientName(a.client_id))}</h3><p>${esc(a.notes||a.title)}</p><div id="sSiteMoney"></div></div>
  <div class="sPair"><label>Importo iniziale (€)<input type="number" step=".01" required min="0" id="sBase" value="${base}" ${done?"disabled":""}></label>
- <label>Avanzamento <b id="sPct"></b><input type="range" min="0" max="100" step="1" id="sProgress" value="${done?100:Number(db.progress||0)}" ${done?"disabled":""}></label></div>
+ <label>Avanzamento <b id="sPct"></b><input type="range" min="0" max="100" step="1" id="sProgress" value="${done?100:Number(source.progress||0)}" ${done?"disabled":""}></label></div>
  <h3>Extra concordati</h3><div id="sExtras"></div>
  ${done?empty("Per i lavori conclusi gli importi sono consultabili dalla scheda pagamenti."):'<div class="sPair"><label>Lavorazione<input id="sExtraName"></label><label>Importo (€)<input type="number" step=".01" min=".01" id="sExtraValue"></label></div>'+button("+ Aggiungi extra","extra")}
  <h3>Materiali e altre spese</h3><div id="opCosts">${f.jobMovements.filter(x=>x.type!=="income").map(x=>line(formatDate(x.date)+" · "+x.description,cash(x.amount))).join("")||empty("Nessuna spesa collegata.")}</div>
- <label>Materiali da acquistare<textarea id="sMaterials" maxlength="1600" placeholder="Indica solo quello che manca per questo cantiere">${esc(db.materialsToBuy||"")}</textarea></label>
+ <label>Materiali da acquistare<textarea id="sMaterials" maxlength="1600" placeholder="Indica solo quello che manca per questo cantiere">${esc(source.materialsToBuy||"")}</textarea></label>
+ <label>Materiali utilizzati<textarea id="bizUsed" maxlength="4000" placeholder="Quantità, prodotti e modelli">${esc(source.usedMaterials||"")}</textarea></label>
  <h3>Diario fotografico</h3><div id="sDiary"></div>
  <div class="sPair"><label>Giornata<input id="sDay" type="date" value="${today()}"></label><label>Ore sul posto<input id="sHours" type="number" max="24" min="0" step=".01"></label></div>
  <label>Viaggio effettivo (min, andata e ritorno)<input id="opTrip" type="number" step="1" min="0" max="1440" placeholder="0"></label><small>Alle ore sul posto si aggiunge il viaggio. Registra carburante e pedaggi in Spesa una sola volta.</small>
@@ -203,7 +205,7 @@ function site(a){
  ${button("+ Aggiungi giornata","dayadd")}
  <p class="sMuted" id="sSiteNote">Ore mostrate al centesimo. Non reinserire il tempo già cronometrato. Le foto vengono caricate nell’album quando salvi.</p>
  <div class="sSave"><button id="sCommit" class="primary">Salva cantiere</button><small data-sync-status>${esc(jobStore.status())}</small></div>`);
- const original=Number(db.hours||0)-(db.days||[]).reduce((n,x)=>n+x.hours,0);
+ const original=Number(source.hours||0)-(source.days||[]).reduce((n,x)=>n+x.hours,0);
  const total=()=>round(Number($("sBase").value)+extras.reduce((s,x)=>s+x.value,0));
  const hours=()=>round(Math.max(0,original)+days.reduce((s,x)=>s+x.hours,0));
  function draw(){
@@ -225,26 +227,27 @@ function site(a){
  let saving=false,dirty=false;
  const localKey="igea.site.1."+currentUser.id+"."+a.id;
  const inputs=()=>Array.from(d.querySelectorAll("textarea[id],input[id]:not([type=file])"));
- const msg=$("sSiteNote"),tip=msg.textContent;
+ const msg=$("sSiteNote"),tip=msg.textContent,photos=custodia.attach(localKey,d);
  function stash(){
   dirty=true;
-  const record={at:Date.now(),version:db.change,price:f.total,extras,
+  const record={photoToken:photos.track(days),at:Date.now(),version:db.change,price:f.total,extras,
    days:days.map(({files,...v})=>v),fields:Object.fromEntries(inputs().map(x=>[x.id,x.value]))};
-  try{localStorage.setItem(localKey,JSON.stringify(record));msg.textContent="Bozza su questo dispositivo · foto da riselezionare. "+tip;return true;}
+  try{localStorage.setItem(localKey,JSON.stringify(record));msg.textContent="Bozza su questo dispositivo. "+tip;return true;}
   catch{msg.textContent="Copia locale non riuscita. Salva il cantiere prima di uscire.";}
  }
  try{
   const prev=JSON.parse(localStorage.getItem(localKey)||"null");
   if(prev&&Date.now()-prev.at<2592000000){
    if(prev.version===db.change&&prev.price===f.total){
-    if(confirm("Riprendere la bozza del cantiere? Le foto non caricate vanno riselezionate.")){
+    if(confirm("Riprendere la bozza del cantiere? Controlla le foto prima di salvare.")){
      extras=prev.extras;days=prev.days;
      for(const el of inputs())if(Object.hasOwn(prev.fields,el.id))el.value=prev.fields[el.id];
-     dirty=true;draw();
+     dirty=true;draw();if(prev.photoToken)photos.restore(days,prev.photoToken).then(draw);
     }
    }else msg.textContent="Il cantiere è cambiato dopo l’ultima bozza. Sono visibili i dati salvati.";
   }else if(prev)localStorage.removeItem(localKey);
  }catch{}
+ if(prior){dirty=true;msg.textContent="Versione precedente in anteprima. È mantenuto il totale economico attuale.";d.querySelector("h2").textContent="Ripristina cantiere";}
  d.oninput=stash;
  $("sImages").onchange=()=>{
   const count=$("sImages").files.length;
@@ -310,7 +313,7 @@ function site(a){
   draw();
   const price=total();
   if(!done&&price!==f.total&&!confirm("Aggiornare l’importo concordato del lavoro a "+cash(price)+"? I pagamenti registrati resteranno invariati."))return;
-  saving=true;d.inert=true;
+  stash();saving=true;d.inert=true;
   try{
    if(jobStore.get(a.id).change!==db.change)throw Error("La scheda è stata aggiornata. Riaprila per vedere le modifiche.");
    for(const day of days.filter(x=>x.files?.length)){
@@ -326,8 +329,8 @@ function site(a){
     if(result.error||!result.data)throw Error("Importo non aggiornato. Controlla la rete o eventuali modifiche da un altro dispositivo.");
     a.amount=result.data.amount;a.updated_at=result.data.updated_at;
    }
-   jobStore.write(a.id,{base:Number($("sBase").value),progress:Number($("sProgress").value),extras,materialsToBuy:$("sMaterials").value.trim(),hours:hours(),days:days.map(({files,...v})=>v)});
-   try{localStorage.removeItem(localKey)}catch{}
+   jobStore.write(a.id,{base:Number($("sBase").value),progress:Number($("sProgress").value),extras,usedMaterials:$("bizUsed").value.trim(),materialsToBuy:$("sMaterials").value.trim(),hours:hours(),days:days.map(({files,...v})=>v)});
+   photos.clear();try{localStorage.removeItem(localKey)}catch{}
    d.close();renderAll();window.studioOpenJob(a.id);notify("Cantiere salvato sul dispositivo.");
   }catch(err){alert(err.message);draw();}finally{d.inert=false;saving=false;}
  };
@@ -426,6 +429,7 @@ function clientExtras(c){
  box.innerHTML=`<div class="sMetrics">${mini("Lavori conclusi",completed.length)}${mini("Incassato",cash(income))}${mini("Da incassare",cash(credit))}</div>
  ${line("Valore lavori conclusi",cash(completed.reduce((n,a)=>n+getJobFinancials(a).total,0)))}
  <div class="sBar">${validTel?'<a class="sButton" href="tel:'+esc(tel)+'">Chiama</a><a class="sButton" href="https://wa.me/'+esc(wa)+'" rel="noopener noreferrer" target="_blank">WhatsApp</a>':""}</div>
+ ${azienda.customer(jobs,belongs)}
  <details><summary>Garanzie e manutenzioni · ${service.length}</summary>${service.map(x=>'<button type="button" class="dueRow" data-due="'+x.kind+'" data-record="'+esc(x.record)+'"><span><strong>'+esc(x.title.split(" · ")[0])+'</strong><small>'+esc(formatDate(x.date))+'</small></span><i aria-hidden="true">›</i></button>').join("")||empty("Nessuna scadenza registrata.")}</details>
  <details><summary>Lavori e cantieri · ${jobs.length}</summary>${jobs.map(a=>`<button class="sSlot" data-job-id="${esc(a.id)}"><b>${formatDate(a.date)}</b><span>${esc(jobDisplayTitle(a,c))}</span><i>›</i></button>`).join("")}</details>
  <details><summary>Preventivi · ${quotes.length}</summary>${quotes.map(x=>button(esc(x.quote_number)+" · "+cash(x.total)+" · "+esc(x.state)+" ›","quote",x.id)).join("")}</details>
@@ -452,7 +456,7 @@ function deadlines(){
  for(const a of appointments){
   if(a.status==="programmato"&&a.date>=now)items.push({kind:"appointment",record:a.id,id:"a"+a.id,date:a.date,title:"Appuntamento · "+clientName(a.client_id),time:a.time,days:1});
   const m=jobStore.get(a.id);
-  for(const [k,title] of [["service","Manutenzione"],["warranty","Garanzia"]])if(m[k])items.push({kind:k,record:a.id,id:k+a.id,date:m[k],title:title+" · "+clientName(a.client_id),days:7});
+  for(const [k,title] of [["service","Manutenzione"],["warranty","Garanzia"]])if(m[k]&&a.status!=="annullato")items.push({kind:k,record:a.id,id:k+a.id,date:m[k],title:(k==="service"&&m.serviceType?title+" · "+m.serviceType:title)+" · "+clientName(a.client_id),days:7});
  }
  for(const p of payments)if(p.due_date&&getPaymentStatus(p)!=="pagato")items.push({kind:"payment",record:p.id,id:"p"+p.id,date:p.due_date,title:"Incasso · "+clientName(p.client_id)+" · "+cash(p.amount),days:0});
  for(const x of window.igeaFollowUps())items.push({kind:"quote",record:x.id,id:"q"+x.id,date:x.due.split("/").reverse().join("-"),title:"Preventivo · "+x.title,days:3});
@@ -472,11 +476,11 @@ function alerts(){
  if(!fresh.length)return;
  localStorage.setItem(sent,JSON.stringify(ids.concat(fresh.map(x=>x.id+x.date))));
  if(window.Notification?.permission==="granted"&&navigator.serviceWorker){
-  navigator.serviceWorker.getRegistration().then(r=>r?.showNotification("IGEA Impianti",{body:fresh.length+" scadenze da controllare in Panoramica",tag:"igea-scadenze",icon:"./icon.png"})).catch(()=>{});
+  navigator.serviceWorker.getRegistration().then(r=>r?.showNotification("IGEA Impianti",{body:fresh.length+" scadenze da controllare in Panoramica",tag:"igea-scadenze",icon:"./assets/igea-ii-192.png"})).catch(()=>{});
  }
 }
-function agendaExport(){
- const list=deadlines(),safe=x=>String(x).replace(/[\r\n,;\\]/g," ");
+function agendaExport(maintenance=false){
+ const list=deadlines().filter(x=>!maintenance||x.kind==="service"),safe=x=>String(x).replace(/[\r\n,;\\]/g," ");
  if(!list.length){notify("Nessuna scadenza.");return;}
  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//IGEA//IT"];
  for(const item of list){
@@ -610,6 +614,7 @@ function openRecord(kind,id,source){
   body=`<div class="sHero"><h3>${esc(clientName(job.client_id))}</h3><p>${esc(jobDisplayTitle(job,c))}</p>
   ${line(title,formatDate(dateField?jobStore.get(job.id)[kind]:job.date)+(!dateField&&job.time?" · "+job.time.slice(0,5):""))}
   ${c?.address?line("Indirizzo",[c.address,c.city].filter(Boolean).join(", ")):""}</div>
+  ${kind==="service"?action("Gestisci manutenzioni","cycles",()=>{leave();azienda.cycles()}):""}
   ${action(dateField?"Gestisci scadenza":"Scheda lavoro","job",()=>{
     leave();window.studioOpenJob(id);
     if(dateField){const field=$(dateField);field.closest("details")?.setAttribute("open","");field.focus();field.scrollIntoView({block:"center"});}
@@ -673,7 +678,7 @@ document.addEventListener("click",async e=>{
     else{
      localStorage.setItem(key,"on");
      if(window.Notification&&navigator.serviceWorker){
-      if(await Notification.requestPermission()==="granted")await navigator.serviceWorker.register("./sw.js?v=ii-20261219-13");
+      if(await Notification.requestPermission()==="granted")await navigator.serviceWorker.register("./sw.js?v=ii-20261220-16");
       else notify("Permesso negato. Consulta gli avvisi nella Panoramica.");
      }else notify("Notifiche non disponibili qui. Usa il calendario.");
     }
@@ -682,7 +687,7 @@ document.addEventListener("click",async e=>{
   }
  }catch(err){alert(err.name==="NotAllowedError"?"Verifica annullata o non disponibile.":err.message);}finally{if(!b.closest(".sPhotoTools"))b.disabled=false;}
 });
-Object.assign(officina,{panel,rate:laborRate,openSite:site,month:()=>officina.monthly(panel,entries,laborRate())});
+Object.assign(officina,{panel,entries,credits:receivables,calendar:agendaExport,rate:laborRate,openSite:site,month:()=>officina.monthly(panel,entries,laborRate())});
 window.addEventListener("igea:render",refresh);window.addEventListener("igea:quotes",()=>{renderPlan();alerts();});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
 setInterval(alerts,60000);

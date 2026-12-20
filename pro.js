@@ -30,6 +30,7 @@ window.igeaMargin=(a,f,mini=false)=>{
  <small>Margine = importo concordato meno spese e manodopera. Cassa = incassato meno spese. IVA non scorporata, prima di imposte e costi generali.</small>
  <label>Ore totali, viaggio incluso<input id="proHours" type="number" step=".01" min="0" value="${esc(data.hours||"")}" data-hours="${id}"></label>
  <div class="proFields"><label>Manutenzione<input type="date" id="serviceDue" value="${esc(data.service||"")}"></label><label>Fine garanzia<input type="date" id="warrantyDue" value="${esc(data.warranty||"")}"></label></div>
+ ${window.azienda?.serviceFields(data)||""}
  <small><span data-sync-status>${esc(jobStore.status())}</span></small>
  <div class="proBar"><button class="secondary" data-hours-save="${id}">Salva dati</button><button class="secondary" data-cost="${id}">Aggiungi spesa</button></div>
  <button class="secondary" data-ics="${id}">Esporta date in Calendario</button> <button class="primary" data-report="${id}">Rapportino e firma</button></section>`;
@@ -105,11 +106,12 @@ window.addEventListener("igea:render",monthChart);monthChart();
 
 function saveDetails(a){
  if(!el("proHours").reportValidity())return false;
- const data={hours:el("proHours").value,service:el("serviceDue").value,warranty:el("warrantyDue").value};
+ if(el("serviceEvery")?.value>0&&!el("serviceDue").value){alert("Scegli la prima data di manutenzione.");return false;}
+ const data={serviceType:el("serviceType")?.value||"",serviceEvery:Number(el("serviceEvery")?.value||0),hours:el("proHours").value,service:el("serviceDue").value,warranty:el("warrantyDue").value};
  const logged=(jobStore.get(a.id).days||[]).reduce((n,x)=>n+x.hours,0);
  if(Number(data.hours)+.001<logged){alert("Le ore non possono essere inferiori a quelle già registrate nel diario.");return false;}
  if(!put(a.id,data))return false;
- reminders();return true;
+ window.dispatchEvent(new Event("igea:render"));return true;
 }
 document.addEventListener("input",e=>{
  if(e.target.dataset.hours){
@@ -221,16 +223,23 @@ function report(a){
  <label>Nome del firmatario<input id="rPerson" value="${esc(c?.name||"")}"></label>
  <p>Firma per presa visione</p><canvas id="rSign" width="840" height="280"></canvas>
  <button class="secondary" id="rClear">Cancella firma</button>
- <div class="proBar"><button class="primary" id="rDownload">Scarica PDF</button><button class="secondary" id="rShare">Condividi</button></div>
+ <div class="proBar"><button class="primary" id="rDownload">Scarica PDF</button><button class="secondary" id="rShare">Prepara per WhatsApp</button></div>
  <button class="secondary" id="rStore">Archivia nei documenti del lavoro</button>`);
+ const detail=info(a);
+ el("rMaterials").value=detail.usedMaterials||"";
+ el("rWork").value=(detail.days||[]).filter(x=>x.note&&x.note!=="Cronometro").map(x=>formatDate(x.date)+" · "+x.note).join("\n");
+ const control=new AbortController();dlg._draftSignal=control.signal;
+ const cleanup=custodia.draft(dlg,"report."+a.id,["#rDate","#rWork","#rMaterials","#rPerson"],"Testo salvato sul dispositivo per 30 giorni. Firma e foto sono da inserire di nuovo.");
+ let prepared;
+ function invalidate(){prepared=null;el("rShare").textContent="Prepara per WhatsApp";el("rStore").disabled=false;}
  const pad=el("rSign"),ctx=pad.getContext("2d");let active=false,signed=false;
- ctx.lineWidth=4;ctx.lineCap="round";ctx.strokeStyle="#10294a";
- const clear=()=>{signed=false;ctx.clearRect(0,0,pad.width,pad.height);};
+ ctx.lineWidth=4;ctx.lineCap="round";ctx.strokeStyle="#232222";
+ const clear=()=>{invalidate();signed=false;ctx.clearRect(0,0,pad.width,pad.height);};
  el("rClear").onclick=clear;
- dlg.oninput=()=>{if(signed){clear();status("Dati modificati. Raccogli nuovamente la firma.");}el("rStore").disabled=false;};
- dlg.onclose=()=>{dlg.oninput=null;dlg.onclose=null;};
+ dlg.oninput=()=>{invalidate();if(signed){clear();status("Dati modificati. Raccogli nuovamente la firma.");}el("rStore").disabled=false;};
+ dlg.onclose=()=>{control.abort();prepared=null;dlg.oninput=null;dlg.onclose=null;};
  const point=e=>{const r=pad.getBoundingClientRect();return [(e.clientX-r.left)*pad.width/r.width,(e.clientY-r.top)*pad.height/r.height];};
- pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);active=true;ctx.beginPath();ctx.moveTo(...point(e));};
+ pad.onpointerdown=e=>{invalidate();pad.setPointerCapture(e.pointerId);active=true;ctx.beginPath();ctx.moveTo(...point(e));};
  pad.onpointermove=e=>{if(active){ctx.lineTo(...point(e));ctx.stroke();signed=true;el("rStore").disabled=false;}};
  pad.onlostpointercapture=()=>active=false;
  async function make(){
@@ -238,42 +247,49 @@ function report(a){
   if(signed&&!el("rPerson").value.trim())throw Error("Indica il nome del firmatario.");
   const d=new window.jspdf.jsPDF({unit:"mm",format:"a4",compress:true});
   const date=el("rDate").value;
+  const logo=new Image();logo.src="assets/igea-original.png";await logo.decode();
   let y=0;
   function header(){
-   d.setFillColor(16,39,71);d.rect(0,0,210,25,"F");d.setTextColor(255);d.setFont("helvetica","bold");d.setFontSize(15);d.text("IGEA IMPIANTI",15,15);d.setFontSize(10);d.text("RAPPORTINO   /   "+formatDate(date),195,15,{align:"right"});y=38;
+   d.addImage(logo,"PNG",1,0,74,49.33,"igea-logo");
+   d.setFont("helvetica","bold");d.setTextColor(25,25,26);d.setFontSize(15);d.text("RAPPORTINO DI INTERVENTO",195,21,{align:"right"});
+   d.setFont("helvetica","normal");d.setFontSize(10);d.text(formatDate(date)+"   /   "+String(a.id).slice(0,8).toUpperCase(),195,30,{align:"right"});
+   d.setDrawColor(173,151,108);d.setLineWidth(.5);d.line(15,44,195,44);y=54;
   }
   function fit(h){if(y+h>275){d.addPage();header();}}
   function block(title,text){
    if(!text)return;
-   fit(16);d.setFont("helvetica","bold");d.setTextColor(17,89,177);d.setFontSize(10);d.text(title,15,y);y+=7;
+   fit(16);d.setFont("helvetica","bold");d.setTextColor(104,82,45);d.setFontSize(10);d.text(title,15,y);y+=7;
    d.setFont("helvetica","normal");d.setFontSize(10);
-   for(const line of d.splitTextToSize(text,178)){fit(6);d.setFont("helvetica","normal");d.setFontSize(10);d.setTextColor(20,40,65);d.text(line,15,y);y+=5;}
+   for(const line of d.splitTextToSize(text,178)){fit(6);d.setFont("helvetica","normal");d.setFontSize(10);d.setTextColor(25,25,26);d.text(line,15,y);y+=5;}
    y+=6;
   }
   header();block("CLIENTE",[c?.name,c?.address,c?.city].filter(Boolean).join(" · "));
   block("LAVORAZIONI ESEGUITE",el("rWork").value);block("MATERIALI UTILIZZATI",el("rMaterials").value);
-  if(info(a).hours)block("ORE LAVORATE",String(info(a).hours));
+  if(detail.hours)block("ORE COMPLESSIVE DEL LAVORO",String(detail.hours).replace(".",","));
   for(const [id,title] of [["rBefore","PRIMA"],["rAfter","DOPO"]]){
    const files=Array.from(el(id).files);
    for(let i=0;i<files.length;i+=2){
-    fit(77);d.setFont("helvetica","bold");d.setTextColor(17,89,177);d.text(title,15,y);y+=4;
+    fit(61);d.setFont("helvetica","bold");d.setTextColor(104,82,45);d.text(title,15,y);y+=4;
     for(const [j,file] of files.slice(i,i+2).entries()){
-     const img=await jpeg(file),k=Math.min(86/img.w,63/img.h);
+     const img=await jpeg(file),k=Math.min(86/img.w,49/img.h);
      d.addImage(img.src,"JPEG",15+j*92,y,img.w*k,img.h*k);
     }
-    y+=72;
+    y+=55;
    }
   }
-  fit(51);block("FIRMA PER PRESA VISIONE",signed?el("rPerson").value:"Firma non acquisita");
+  fit(signed?51:17);block("FIRMA PER PRESA VISIONE",signed?el("rPerson").value:"Firma non acquisita");
   if(signed){fit(31);d.addImage(pad.toDataURL(),"PNG",15,y,84,28);}
   const pages=d.getNumberOfPages();
-  for(let i=1;i<=pages;i++){d.setPage(i);d.setTextColor(70,90,110);d.setFontSize(8);d.text("IGEA IMPIANTI    /    "+i+" di "+pages,195,287,{align:"right"});}
+  for(let i=1;i<=pages;i++){d.setPage(i);d.setTextColor(90,88,84);d.setFontSize(8);d.text("IGEA IMPIANTI    /    "+i+" di "+pages,195,287,{align:"right"});}
   return new File([d.output("blob")],"Rapportino-IGEA-"+date+".pdf",{type:"application/pdf"});
  }
  for(const id of ["rDownload","rShare","rStore"])el(id).onclick=async()=>{
   dlg.inert=true;status("Preparazione PDF…");
   try{
-   const file=await make();
+   const file=prepared||await make();
+   if(id==="rShare"&&!prepared&&navigator.canShare?.({files:[file]})){
+    prepared=file;el("rShare").textContent="Condividi PDF";status("PDF pronto. Tocca Condividi PDF e scegli WhatsApp.");return;
+   }
    if(id==="rStore"){
     const path=currentUser.id+"/"+a.client_id+"/"+a.id+"/"+Date.now()+"-"+file.name;
     const bucket=supabaseClient.storage.from("job-documents");
@@ -282,11 +298,12 @@ function report(a){
     const row={appointment_id:a.id,client_id:a.client_id,name:file.name,storage_path:path,mime_type:file.type,user_id:currentUser.id};
     const ins=await supabaseClient.from("job_documents").insert(row).select().single();
     if(ins.error){await bucket.remove([path]);throw ins.error;}
-    jobDocuments.unshift(ins.data);el(id).disabled=true;status("Archiviato nei documenti del lavoro.");
+    jobDocuments.unshift(ins.data);cleanup();el(id).disabled=true;
+    try{if(jobStore.get(a.id).change===detail.change)jobStore.write(a.id,{usedMaterials:el("rMaterials").value.trim()});}catch{status("PDF archiviato. Salva i materiali nel cantiere.");return;}status("Archiviato nei documenti del lavoro.");
    }else if(id==="rShare"&&navigator.canShare?.({files:[file]})){
     await navigator.share({files:[file],title:"Rapportino IGEA"});status("Condivisione completata.");
    }else{
-    const link=document.createElement("a");link.href=URL.createObjectURL(file);link.download=file.name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);status("Scaricamento avviato.");
+    const link=document.createElement("a");link.href=URL.createObjectURL(file);link.download=file.name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);status(id==="rShare"?"Condivisione diretta non disponibile. Allega il PDF scaricato su WhatsApp.":"Scaricamento avviato.");
    }
   }catch(e){status(e.name==="AbortError"?"Operazione annullata":e.message||"Errore nella creazione del PDF.");}
   finally{dlg.inert=false;}

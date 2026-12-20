@@ -217,6 +217,7 @@ document.addEventListener("DOMContentLoaded",install);
 officina.expense=(a,panel,onSave)=>{
  const d=panel("Spesa di cantiere",'<p>'+escapeHTML(clientName(a.client_id))+' · '+escapeHTML(a.notes||a.title||"Intervento")+'</p><form><label>Categoria<select name="category"><option>Materiali</option><option>Trasferta</option><option>Altre spese</option></select></label><label>Descrizione<input name="description" maxlength="240" required placeholder="Es. cavo, pedaggio"></label><label>Importo (€)<input name="amount" type="number" step=".01" min=".01" required></label><label>Data<input name="date" type="date" required value="'+today()+'"></label><p class="sMuted">La spesa viene registrata subito nei movimenti, anche se esci dal diario.</p><button class="primary" type="submit">Registra spesa</button></form>');
  const form=d.querySelector("form"),owner=currentUser.id;
+ const cleanup=custodia.draft(form,"expense."+a.id,["[name=category]","[name=description]","[name=amount]","[name=date]"],"Bozza salvata qui. Registrazione da confermare online.");
  let busy=false;
  form.onsubmit=async e=>{
   e.preventDefault();if(busy||currentUser?.id!==owner)return;
@@ -229,7 +230,7 @@ officina.expense=(a,panel,onSave)=>{
    if(r.error||!r.data)throw Error();
    if(currentUser?.id!==owner){d.close();return}
    if(!expenses.some(x=>x.id===r.data.id))expenses.unshift(r.data);
-   d.close();onSave();
+   cleanup();d.close();onSave();
   }catch{alert("Verifica i movimenti prima di riprovare. Registrazione non confermata.")}
   finally{busy=false;d.inert=false;d.oncancel=null}
  };
