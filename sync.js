@@ -3,6 +3,13 @@
 "use strict";
 const uid=()=>currentUser?.id, key=id=>"igea.pro.3."+id;
 const read=id=>JSON.parse(localStorage.getItem(key(id))||"{}");
+let cachedId=null,cached=null;
+function resetCache(){cached=null;cachedId=null}
+function snapshot(){
+ const id=uid();if(!id)return {};
+ if(!cached||id!==cachedId){cached=read(id);cachedId=id;queueMicrotask(resetCache)}
+ return cached;
+}
 let queue=Promise.resolve(),timer,last="";
 const setStatus=text=>{
  last=text;
@@ -13,7 +20,7 @@ function write(id,value){
  const db=read(uid());
  const prev=db[id];
  db[id]={...db[id],...value,stamp:Date.now(),change:Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-")};
- localStorage.setItem(key(uid()),JSON.stringify(db));
+ localStorage.setItem(key(uid()),JSON.stringify(db));resetCache();
  if(prev&&appointments.some(a=>String(a.id)===String(id)))window.custodia?.remember(Object.hasOwn(value,"days")?"job":"setup",id,prev,value);
  setStatus("Salvato sul dispositivo · sincronizzazione in attesa");
  clearTimeout(timer);timer=setTimeout(sync,550);
@@ -48,7 +55,7 @@ async function run(id){
   }
  }
  if(changed||Object.keys(merged).length!==Object.keys(local).length){
-  localStorage.setItem(key(id),JSON.stringify(merged));
+  localStorage.setItem(key(id),JSON.stringify(merged));resetCache();
   window.dispatchEvent(new Event("igea:render"));
  }
  if(dirty){
@@ -63,7 +70,7 @@ function sync(){
  queue=queue.then(()=>run(id)).catch(()=>{if(id===uid())setStatus("Cloud cantieri non disponibile · dati locali conservati. Riprova.");});
  return queue;
 }
-window.jobStore={get:id=>uid()?read(uid())[id]||{}:{},write,sync,status:()=>last||"In attesa della connessione"};
+window.jobStore={snapshot,get:id=>structuredClone(snapshot()[id]||{}),write,sync,status:()=>last||"In attesa della connessione"};
 window.addEventListener("online",sync);
 window.addEventListener("igea:loaded",sync);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&uid())sync();});

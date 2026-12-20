@@ -38,7 +38,7 @@ async function registerNotificationDevice(){
        Notification.permission !== "granted" || !currentUser) return false;
 
     notificationRegistration =
-        await navigator.serviceWorker.register("./sw.js?v=ii-20261220-17");
+        await navigator.serviceWorker.register("./sw.js?v=ii-20261220-18");
     await navigator.serviceWorker.ready;
 
     let subscription =
@@ -809,7 +809,7 @@ function renderClients(){
 
                 return `
 
-                <div class="item">
+                <div class="item" data-tap="client" data-ref="${escapeHTML(client.id)}">
 
                     <div class="between">
 
@@ -1223,7 +1223,7 @@ function clientHistory(id){
             clientAppointments.map(
                 appointment=>`
 
-                <div class="item">
+                <div class="item" data-tap="job" data-ref="${escapeHTML(appointment.id)}">
 
                     <b>
                         ${formatDate(appointment.date)}
@@ -1996,12 +1996,13 @@ function editProgrammedAppointment(id){
         <input id="editAppointmentTime" type="time" value="${escapeHTML((appointment.time || "").slice(0,5))}">
 
         ${officina.editFields(id)}
+        ${flow.amount(appointment)}
         <label>Note</label>
         <textarea id="editAppointmentNotes" placeholder="Note appuntamento">${escapeHTML(appointment.notes || "")}</textarea>
 
         <div class="actions">
             <button class="secondary" onclick="closeModal()">Annulla</button>
-            <button class="primary" onclick="saveProgrammedAppointmentEdit('${appointment.id}')">Salva modifiche</button>
+            <button class="primary" id="flowSave" onclick="saveProgrammedAppointmentEdit('${appointment.id}')">Salva modifiche</button>
         </div>
     `;
 
@@ -2028,26 +2029,27 @@ async function saveProgrammedAppointmentEdit(id){
     if(!date){ alert("Inserisci la data."); return; }
 
     const opPlan=officina.review(date,time,id);if(!opPlan)return;
-    const {data,error} = await supabaseClient
-        .from("appointments")
-        .update({client_id:clientId,date,time,notes})
-        .eq("id",id)
-        .select()
-        .single();
-
-    if(error){
-        alert("Errore modifica appuntamento:\n"+error.message);
-        return;
-    }
-
+    const amount=flow.check(appointment);if(amount===null)return;
+    const save=$("flowSave");if(!save||save.disabled)return;
+    if(clientId!==String(appointment.client_id)&&!confirm("Spostare questo appuntamento su un altro cliente? I movimenti già registrati resteranno invariati."))return;
+    save.disabled=true;
+    let data;
+    try{
+        let req=supabaseClient.from("appointments").update({client_id:clientId,date,time,notes,...amount}).eq("id",id).eq("status","programmato");
+        if(appointment.updated_at)req=req.eq("updated_at",appointment.updated_at);
+        const result=await req.select().single();
+        if(result.error||!result.data)throw Error();
+        data=result.data;
+    }catch{alert("Modifica non confermata. Controlla la rete e verifica se il lavoro è cambiato.");return}
+    finally{save.disabled=false}
     custodia.remember("plan",id,appointment,data);
     officina.storePlan(id,opPlan);
     appointments = appointments.map(
         item => String(item.id) === String(id) ? data : item
     );
 
-    closeModal();
     renderAll();
+    if(save.isConnected)flow.afterEdit(id);
     toast("Appuntamento aggiornato");
 
 }
@@ -4255,6 +4257,7 @@ window.openJobFinance = function(id){
 
     $("modalContent").innerHTML = `
 
+        <button class="secondary" data-job-id="${escapeHTML(id)}">‹ Scheda lavoro</button>
         <div class="between">
 
             <div>
@@ -4282,26 +4285,26 @@ window.openJobFinance = function(id){
 
         <div class="grid2">
 
-            <div class="stat">
+            <div class="stat flowStat" data-tap="total" data-ref="${escapeHTML(id)}" tabindex="0" role="button">
                 <small>Totale lavoro</small>
                 <strong>${money(data.total)}</strong>
             </div>
 
-            <div class="stat">
+            <div class="stat flowStat" data-tap="received" data-ref="${escapeHTML(id)}" tabindex="0" role="button">
                 <small>Incassato</small>
                 <strong class="green">
                     ${money(data.collected)}
                 </strong>
             </div>
 
-            <div class="stat">
+            <div class="stat flowStat" data-tap="remaining" data-ref="${escapeHTML(id)}" tabindex="0" role="button">
                 <small>Residuo</small>
                 <strong class="orange">
                     ${money(data.residual)}
                 </strong>
             </div>
 
-            <div class="stat">
+            <div class="stat flowStat" data-tap="spent" data-ref="${escapeHTML(id)}" tabindex="0" role="button">
                 <small>Spese</small>
                 <strong class="red">
                     ${money(data.expenses)}
@@ -4311,7 +4314,7 @@ window.openJobFinance = function(id){
         </div>
 
         <div
-            class="stat"
+            class="stat flowStat" data-tap="net" data-ref="${escapeHTML(id)}" tabindex="0" role="button"
             style="margin-top:9px;text-align:center">
 
             <small><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h4"/></svg> Netto incassato</small>
@@ -4361,6 +4364,7 @@ window.openJobFinance = function(id){
 
     `;
 
+    flow.top();
     $("modal")
         .classList
         .add("modal-center");
@@ -4854,7 +4858,9 @@ window.saveJobTotal = async function(appointmentId){
         return;
     }
 
-    const {
+    const original=appointments.find(x=>String(x.id)===String(appointmentId));
+    if(!original||flow.check(original,$("editJobTotalAmount"))===null)return;
+    const { 
         data,
         error
     } =
@@ -5347,7 +5353,7 @@ function renderExpenses(){
 
                 return `
 
-                <div class="item">
+                <div class="item" data-tap="movement" tabindex="0" data-ref="${escapeHTML(movement.id)}">
 
                     <div class="between">
 
@@ -5863,7 +5869,7 @@ function renderNextAppointment(){
 function renderWorkTasks(){
     const box=$("workTasksList"); if(!box)return;
     const open=workTasks.filter(t=>t.status!=="completato");
-    box.innerHTML=open.length?open.map(t=>`<div class="item"><div class="item-title">${escapeHTML(t.title||"Lavoro")}</div><div class="sub">${escapeHTML(t.client_name||"")}${t.notes?" · "+escapeHTML(t.notes):""}</div><div class="actions"><button class="blue" onclick="taskToAppointment('${t.id}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v16H3zM7 3v5m10-5v5M3 10h18m-13 5h3"/></svg> Appuntamento</button><button class="danger" onclick="deleteWorkTask('${t.id}')">Elimina</button></div></div>`).join(""):'<div class="empty">Nessun lavoro da eseguire.</div>';
+    box.innerHTML=open.length?open.map(t=>`<div class="item" data-tap="task" data-ref="${escapeHTML(t.id)}"><div class="item-title">${escapeHTML(t.title||"Lavoro")}</div><div class="sub">${escapeHTML(t.client_name||"")}${t.notes?" · "+escapeHTML(t.notes):""}</div><div class="actions"><button class="blue" onclick="taskToAppointment('${t.id}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v16H3zM7 3v5m10-5v5M3 10h18m-13 5h3"/></svg> Appuntamento</button><button class="secondary" data-task-edit="${escapeHTML(t.id)}">Modifica</button><button class="danger" onclick="deleteWorkTask('${t.id}')">Elimina</button></div></div>`).join(""):'<div class="empty">Nessun lavoro da eseguire.</div>';
 }
 function openNewWorkTask(){
     $("modalContent").innerHTML=`<h2><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v13H3zM8 7V4h8v3M3 12h18m-10 0v2h2v-2"/></svg> Nuovo lavoro da eseguire</h2><label>Cliente / riferimento</label><input id="taskClient" placeholder="Nome cliente"><label>Lavoro</label><input id="taskTitle" placeholder="Es. Installare allarme"><label>Note</label><textarea id="taskNotes" placeholder="Materiale, dettagli, sopralluogo..."></textarea><div class="actions"><button class="secondary" onclick="closeModal()">Annulla</button><button class="primary" onclick="saveWorkTask()">Salva</button></div>`;
@@ -7008,7 +7014,7 @@ async function deleteStoredDocumentFromArchive(id){
 
 async function openJobDocuments(appointmentId){
     const docs=jobDocuments.filter(d=>String(d.appointment_id)===String(appointmentId));
-    $("modalContent").innerHTML=`<h2><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5"/></svg> Documenti allegati</h2><button class="blue" style="width:100%;margin-bottom:12px" onclick="galleryForJob('${appointmentId}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg> Aggiungi foto alla galleria cliente</button><button class="blue" style="width:100%;margin-bottom:12px" onclick="startDocumentScanAndUpload('${appointmentId}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg> Scansiona e aggiungi documento</button><div id="jobDocsBox">${docs.length?docs.map(d=>`<div class="item"><b>${escapeHTML(d.name)}</b><div class="actions"><button class="blue" onclick="openStoredDocument('${d.id}')">Apri</button><button class="secondary" onclick="shareStoredDocument('${d.id}')">Condividi</button><button class="danger" onclick="deleteStoredDocument('${d.id}')">Elimina</button></div></div>`).join(""):'<div class="empty">Nessun documento allegato.</div>'}</div><button class="secondary" style="width:100%" onclick="closeModal()">Chiudi</button>`;
+    $("modalContent").innerHTML=`<h2><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5"/></svg> Documenti allegati</h2><button class="blue" style="width:100%;margin-bottom:12px" onclick="galleryForJob('${appointmentId}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg> Aggiungi foto alla galleria cliente</button><button class="blue" style="width:100%;margin-bottom:12px" onclick="startDocumentScanAndUpload('${appointmentId}')"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg> Scansiona e aggiungi documento</button><div id="jobDocsBox">${docs.length?docs.map(d=>`<div class="item" data-tap="file" data-ref="${escapeHTML(d.id)}"><b>${escapeHTML(d.name)}</b><div class="actions"><button class="blue" onclick="openStoredDocument('${d.id}')">Apri</button><button class="secondary" onclick="shareStoredDocument('${d.id}')">Condividi</button><button class="danger" onclick="deleteStoredDocument('${d.id}')">Elimina</button></div></div>`).join(""):'<div class="empty">Nessun documento allegato.</div>'}</div><button class="secondary" style="width:100%" onclick="closeModal()">Chiudi</button>`;
     $("modal").classList.add("modal-center");$("modal").classList.remove("hidden");
 }
 
@@ -7134,6 +7140,7 @@ function setDefaultDates(){
 ===================================================== */
 
 function closeModal(){
+    window.flow?.release();
 
     $("modal")
         .classList

@@ -1,0 +1,33 @@
+@media screen{
+[data-tap]{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:#ffb07420}
+[data-tap]:focus-visible{outline:2px solid #ffbc83;outline-offset:2px}
+body .igea-detail>.igea-detail-actions:first-of-type{margin-top:8px}
+body .igea-detail [data-pay-action],body .igea-job-card [data-pay-action]{min-height:44px;min-width:110px}
+body .igea-detail-actions [data-pay-action=trash]{flex:1 0 100%;background:#341e1c;color:#ffab97;border:1px solid #744035}
+body .igea-detail-line[data-tap],body .sAmount[data-tap]{display:flex;align-items:center;gap:8px}
+body .igea-detail-line b{margin-left:auto}
+body :is(.igea-detail-line,.sAmount,.igea-payment-summary,.bizBar,.bizTiles>div,#dashExtraSummary .stat)[data-tap]::after{content:"›";color:#ffb784;font-size:17px;font-weight:600;line-height:1}
+body .bizTiles>div[data-tap],body #dashExtraSummary .stat[data-tap],body .igea-payment-summary{position:relative}
+body :is(.bizTiles>div,#dashExtraSummary .stat,.igea-payment-summary)[data-tap]::after{position:absolute;right:9px;top:10px}
+body .bizBar[data-tap]{grid-template-columns:39px 1fr minmax(85px,auto) 12px}
+#cashflowChart [data-tap]:is(:focus,:hover){fill:#ffb6821f}
+.flowRows .ledgerRow span{min-width:0;overflow-wrap:anywhere}
+body #modalContent .igea-job-backbar{position:static}
+body #modalContent .igea-job-back{min-height:44px}
+body #modalContent .igea-detail .igea-job-numbers span{border-bottom:2px solid #be8052}
+body #modalContent .igea-detail .igea-job-numbers span:nth-child(2){border-color:#53cb98}
+body #modalContent .igea-detail .igea-job-numbers span:nth-child(3){border-color:#eaaa45}
+body #modalContent .igea-detail .igea-job-numbers span:nth-child(4){border-color:#df7965}
+body .igea-job-card,body #clientsList .item,body #expensesList .item{content-visibility:auto;contain-intrinsic-size:auto 270px}
+@media (hover:hover){[data-tap]:not(rect):hover{box-shadow:inset 0 0 0 1px #ffb67477}}
+@media (prefers-reduced-motion:no-preference){[data-tap]:not(rect):active{filter:brightness(1.13)}}
+}
+@media screen{
+body #modalContent .igea-detail .igea-job-numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body #modalContent .igea-detail .igea-job-numbers span{position:relative;padding:11px 20px 11px 12px;color:#d4cfc9}
+body #modalContent .igea-detail .igea-job-numbers span:after{content:"›";position:absolute;right:9px;top:12px;color:#ffb57d;font-size:15px}
+body #modalContent .igea-detail .igea-job-numbers b{font-size:16px;overflow-wrap:anywhere}
+body #modalContent .igea-detail h2{font:650 25px/1.2 -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:-.03em}
+body #modalContent .igea-detail .flowTrash{display:block;width:100%;margin-top:22px;min-height:44px;background:#321f1d;color:#ffa993;border:1px solid #67342e}
+.flowStat small:after{content:" ›";color:#ffb57d}
+}

@@ -2,7 +2,7 @@
 "use strict";
 const el=id=>document.getElementById(id),esc=escapeHTML,job=id=>appointments.find(a=>String(a.id)===String(id));
 const key=()=> "igea.pro.3."+(currentUser?.id||"local");
-function saved(){try{return JSON.parse(localStorage.getItem(key()))||{};}catch{return {};}}
+function saved(){try{return window.jobStore?.snapshot?.()||JSON.parse(localStorage.getItem(key()))||{};}catch{return {};}}
 function put(id,v){
  try{jobStore.write(id,v);return true;}
  catch(e){alert(e.message);return false;}
@@ -343,7 +343,7 @@ function buildRows(id){
  const scoped=id!=null;
  const source=scoped?jobMovementTotals(id).list:expenses.filter(x=>inDashboardRange(x.date));
  const list=source.map(x=>({
-   date:x.date||"",type:x.type||"expense",cents:Math.round(Number(x.amount||0)*100),
+   ref:x.id,kind:"movement",date:x.date||"",type:x.type||"expense",cents:Math.round(Number(x.amount||0)*100),
    title:x.description||(x.type==="income"?"Entrata":"Uscita"),category:x.category||"",
    note:x.notes||"",client:findClient(x.client_id)?.name||"",jobId:x.appointment_id
  }));
@@ -351,7 +351,7 @@ function buildRows(id){
   for(const p of payments){
    const date=p.payment_date||p.due_date;
    if(getPaymentStatus(p)!=="pagato"||!inDashboardRange(date))continue;
-   list.push({date,type:"income",cents:Math.round(Number(p.amount||0)*100),title:"Pagamento incassato",
+   list.push({ref:p.id,kind:"payment",date,type:"income",cents:Math.round(Number(p.amount||0)*100),title:"Pagamento incassato",
     client:findClient(p.client_id)?.name||"",jobId:p.appointment_id,category:p.method||"Pagamento",
     note:[!p.payment_date?"Data di incasso assente. È indicata la scadenza.":"",p.notes].filter(Boolean).join(" ")});
   }
@@ -391,7 +391,7 @@ function draw(){
     return `<details><summary class="cash-${r.type}">
       <i aria-hidden="true">${r.type==="income"?"↙":"↗"}</i>
       <span>${esc(r.title)}<small>${esc(sub||types[r.type])}</small></span><b>${signed(r.value)}</b>${chevron}</summary>
-      <div class="cashMore">${[["Data movimento",formatDate(r.date)],["Cliente",r.client],["Lavoro",r.work],["Categoria",r.category],["Note",r.note]].filter(x=>x[1]).map(([k,v])=>`<div><small>${k}</small>${esc(v)}</div>`).join("")}</div></details>`;
+      <div class="cashMore">${[["Data movimento",formatDate(r.date)],["Cliente",r.client],["Lavoro",r.work],["Categoria",r.category],["Note",r.note]].filter(x=>x[1]).map(([k,v])=>`<div><small>${k}</small>${esc(v)}</div>`).join("")}<button class="sButton" data-tap="${r.kind}" data-ref="${esc(r.ref)}">Apri dettaglio ›</button></div></details>`;
    }).join("")}</section>`;
  }).join("")||`<div class="cashBlank">${query||date?"Nessun movimento corrisponde ai filtri.":mode==="income"?"Nessuna entrata registrata.":mode==="expense"?"Nessuna uscita registrata.":"Nessun movimento registrato."}</div>`;
  by("cashRows").scrollTop=0;

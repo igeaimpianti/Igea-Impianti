@@ -13,7 +13,7 @@ const icons={
 const icon=k=>icons[k]?'<svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#e8d4af" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[k]+'"/></svg>':"";
 const act=(k,s)=>'<button type="button" class="sButton" data-op="'+k+'">'+icon(k)+s+'</button>';
 const planKey=id=>"durata-"+id;
-function schedule(id){const p=id?jobStore.get(planKey(id)):{};return {duration:p.duration||60,travel:p.travel||0}}
+function schedule(id){const p=id?jobStore.snapshot()[planKey(id)]||{}:{};return {duration:p.duration||60,travel:p.travel||0}}
 function fields(id){
  const p=schedule(id);
  return '<div class="sPair opPlan"><label>Durata (min)<input type="number" id="opDuration" min="1" max="1440" step="1" required value="'+p.duration+'"></label><label>Viaggio prima (min)<input type="number" id="opTravel" min="0" max="1440" step="1" required value="'+p.travel+'"></label></div><small class="opHelp">Tempo previsto per arrivare. Senza orario non si controllano gli incastri.</small><div class="opWarn" role="status" id="opWarn"></div>';
@@ -143,7 +143,7 @@ function monthly(panel,entries,rate){
   const cursor=new Date(k+"-01T12:00:00");
   const values=Array.from({length:3},()=>{const key=dateKey(cursor).slice(0,7),v=calc(key,limit);cursor.setMonth(cursor.getMonth()-1);return {v,key}});
   const labels=["Incassi","Spese","Saldo di cassa","Ore totali","Di cui viaggio","Manodopera","Utile stimato"];
-  $("opResult").innerHTML='<div class="opMonth"><span>Utile stimato</span><strong>'+esc(fmt(values[0].v[6]))+'</strong><span>Variazione sul mese scorso · '+esc(fmt(values[0].v[6]-values[1].v[6]))+'</span></div><div class="opTable"><b>Mese</b>'+values.map(o=>'<b>'+o.key.slice(5)+'/'+o.key.slice(2,4)+'</b>').join("")+labels.map((l,i)=>'<span>'+l+'</span>'+values.map(o=>'<b>'+esc(i===3?o.v[i].toLocaleString("it-IT")+" h":i===4?minutes(o.v[i]):fmt(o.v[i]))+'</b>').join("")).join("")+'</div><p class="sMuted">'+(limit<31?"Confronto fino al giorno "+limit+". ":"Mesi interi. ")+'Incassi meno spese e ore valorizzate alla tariffa attuale di '+esc(fmt(rate))+'/h. Ore senza diario attribuite alla data del lavoro. Stima di cassa prima delle imposte, IVA inclusa se registrata.</p>';
+  $("opResult").innerHTML='<div class="opMonth"><span>Utile stimato</span><strong>'+esc(fmt(values[0].v[6]))+'</strong><span>Variazione sul mese scorso · '+esc(fmt(values[0].v[6]-values[1].v[6]))+'</span></div><div class="opTable"><b>Mese</b>'+values.map(o=>'<b data-tap="period" tabindex="0" role="button" data-ref="'+o.key+'">'+o.key.slice(5)+'/'+o.key.slice(2,4)+'</b>').join("")+labels.map((l,i)=>'<span>'+l+'</span>'+values.map(o=>'<b data-tap="'+([3,4,5].includes(i)?"hours":"period")+'" data-filter="'+i+'" tabindex="0" role="button" data-ref="'+o.key+'">'+esc(i===3?o.v[i].toLocaleString("it-IT")+" h":i===4?minutes(o.v[i]):fmt(o.v[i]))+'</b>').join("")).join("")+'</div><p class="sMuted">'+(limit<31?"Confronto fino al giorno "+limit+". ":"Mesi interi. ")+'Incassi meno spese e ore valorizzate alla tariffa attuale di '+esc(fmt(rate))+'/h. Ore senza diario attribuite alla data del lavoro. Stima di cassa prima delle imposte, IVA inclusa se registrata.</p>';
  }
  $("opMonth").onchange=draw;draw();
 }

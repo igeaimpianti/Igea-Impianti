@@ -41,7 +41,7 @@ function company(){
  ${btn("goal",o.target?"Modifica obiettivo":"Imposta obiettivo")}</div>
  <div class="bizActions">${btn("annual","Statistiche annuali")}${btn("estimate","Valuta un lavoro")}${btn("cycles","Manutenzioni")}${btn("month","Confronta mesi")}</div>
  ${o.target?row("Giorni di lavoro rimasti, oggi incluso",n)+row("Utile necessario al giorno",left?(n?euro(left/n):"Nessun giorno rimasto"):euro(0)):""}
- <div class="bizTiles">${[["Incassato",m.inc],["Spese",m.out],["Manodopera",m.labor],["Crediti totali",total(officina.credits(),x=>x.value)]].map(([l,v])=>'<div><small>'+l+'</small><b>'+euro(v)+'</b></div>').join("")}</div>
+ <div class="bizTiles">${[["Incassato",m.inc],["Spese",m.out],["Manodopera",m.labor],["Crediti totali",total(officina.credits(),x=>x.value)]].map(([l,v],i)=>'<div data-tap="'+["in","out","hours","credit"][i]+'" role="button" tabindex="0"><small>'+l+'</small><b>'+euro(v)+'</b></div>').join("")}</div>
  ${row("Ore registrate",round(m.hours).toLocaleString("it-IT")+" h")}
  ${row("Resa oraria di cassa",m.hours?euro((m.inc-m.out)/m.hours):"—")}
  ${row("Costo orario medio con spese",m.hours?euro((m.out+m.labor)/m.hours):"—")}
@@ -91,8 +91,8 @@ function annual(){
   const sort=m=>Array.from(m).sort((a,b)=>b[1]-a[1]);
   area.innerHTML=`<div class="bizHero"><small>Utile stimato di cassa · ${y}</small><strong>${euro(v.profit)}</strong></div>
   ${row("Incassi",euro(v.inc))}${row("Uscite",euro(v.out))}${row("Ore",round(v.hours).toLocaleString("it-IT"))}${row("Manodopera",euro(v.labor))}
-  <h3>Andamento mensile</h3>${months.map(([k,x])=>`<div class="bizBar"><span>${new Date(k+"-01T12:00").toLocaleDateString("it-IT",{month:"short"})}</span><div><i style="width:${pct(Math.abs(x)*100/max)}%;background:${x<0?"#faac9d":"#dfc99e"}"></i></div><b>${euro(x)}</b></div>`).join("")}
-  <h3>Spese per categoria</h3>${sort(cats).map(([k,x])=>row(k,euro(x))).join("")||"Nessuna spesa."}
+  <h3>Andamento mensile</h3>${months.map(([k,x])=>`<div class="bizBar" data-tap="period" role="button" tabindex="0" data-ref="${k}"><span>${new Date(k+"-01T12:00").toLocaleDateString("it-IT",{month:"short"})}</span><div><i style="width:${pct(Math.abs(x)*100/max)}%;background:${x<0?"#faac9d":"#dfc99e"}"></i></div><b>${euro(x)}</b></div>`).join("")}
+  <h3>Spese per categoria</h3>${sort(cats).map(([k,x])=>'<div role="button" tabindex="0" data-tap="category" data-year="'+y+'" data-ref="'+esc(k)+'">'+row(k,euro(x))+"</div>").join("")||"Nessuna spesa."}
   <h3>Margine per cliente</h3><p class="sMuted">Lavori conclusi con prezzo, per data dell’intervento. Importo concordato meno spese collegate e ore valorizzate alla tariffa attuale. Le ore mancanti possono sovrastimare il margine.</p>
   ${rank(sort(byClient).map(([id,x])=>[id,x,clientName(id)]),"client")}
   <h3>Margine per lavoro</h3>${rank(jobs.map(({a,h,margin})=>[a.id,margin,clientName(a.client_id)+" · "+formatDate(a.date)+" · "+(h?euro(margin/h)+"/h":"ore mancanti")]),"job")}`;

@@ -312,12 +312,14 @@ if(typeof window.login==='function'){
 // Keyboard access and focus restoration for every existing workflow modal.
 const modal=byId('modal');
 new MutationObserver(()=>{
+ if(document.querySelector('dialog[open]'))return;
  if(!modal.classList.contains('hidden')){
   previousFocus=document.activeElement;
   const focusable=modal.querySelector('input:not([type=hidden]),select,textarea,button');focusable?.focus({preventScroll:true});
  }else if(previousFocus?.isConnected){previousFocus.focus({preventScroll:true});previousFocus=null;}
 }).observe(modal,{attributes:true,attributeFilter:['class']});
 document.addEventListener('keydown',event=>{
+ if(document.querySelector('dialog[open]'))return;
  if(event.key==='Escape'){
   if(!byId('moreMenu').classList.contains('hidden')){closeMore();byId('moreButton').focus();}
   else if(!modal.classList.contains('hidden'))window.closeModal();
@@ -337,7 +339,7 @@ window.renderDashboardAppointments=function(){
  const upcoming=future().slice(0,5);
  byId('dashboardAppointments').innerHTML=upcoming.length?upcoming.map(a=>{
   const c=findClient(a.client_id),d=dateParts(a.date);
-  return '<div class="agenda-entry"><div class="agenda-date"><b>'+d.day+'</b><span>'+escapeHTML(d.month)+'</span></div><div><div class="item-title">'+escapeHTML(c?.name||'Cliente')+'</div><div class="sub">'+escapeHTML((a.time||'').slice(0,5))+(a.time?' · ':'')+escapeHTML(appointmentNotes(a))+'</div></div><button class="agenda-open" data-appointment="'+escapeHTML(a.id)+'" aria-label="Apri appuntamento di '+escapeHTML(c?.name||'cliente')+'">'+icon('chevron')+'</button></div>';
+  return '<div class="agenda-entry" data-tap="job" data-ref="'+escapeHTML(a.id)+'"><div class="agenda-date"><b>'+d.day+'</b><span>'+escapeHTML(d.month)+'</span></div><div><div class="item-title">'+escapeHTML(c?.name||'Cliente')+'</div><div class="sub">'+escapeHTML((a.time||'').slice(0,5))+(a.time?' · ':'')+escapeHTML(appointmentNotes(a))+'</div></div><button class="agenda-open" data-appointment="'+escapeHTML(a.id)+'" aria-label="Apri appuntamento di '+escapeHTML(c?.name||'cliente')+'">'+icon('chevron')+'</button></div>';
  }).join(''):'<div class="empty">La tua agenda è libera.<br>Aggiungi un appuntamento per iniziare.</div>';
 };
 const desk=byId('desk'), query=byId('deskSearch'), results=byId('deskResults');
@@ -359,6 +361,7 @@ function priority(key,name,value){
 }
 window.renderNextAppointment=function(){
  const a=future()[0],c=a&&findClient(a.client_id);
+ byId('nextAppointmentCard').dataset.tap='hero';
  byId('nextAppointmentCard').innerHTML=a?
  '<div class="dispatchHint">PROSSIMO INTERVENTO</div><strong>'+esc(label(a))+'</strong><h2>'+esc(c?.name||'Cliente')+'</h2><p>'+esc(jobName(a))+'</p><small>'+esc(address(c))+'</small><div class="fieldActions"><button data-job-id="'+esc(a.id)+'">Apri lavoro</button>'+contact(c)+'</div>':
  '<div class="dispatchHint">AGENDA</div><h2>Agenda libera</h2><div class="fieldActions"><button data-new="appointments">Pianifica intervento</button></div>';
@@ -388,7 +391,7 @@ function refreshDesk(){
    const a=appointments.find(x=>String(x.id)===String(p.appointment_id));
    const name=(findClient(p.client_id||a?.client_id)?.name||'Cliente')+' · '+money(p.amount);
    const detail=(p.due_date?formatDate(p.due_date):'Senza data')+' · '+(a?jobName(a):'Rata senza lavoro');
-   return a?result('job-finance',a.id,name,detail):'<p>'+esc(name)+'<br>'+esc(detail)+'</p>';
+   return a?result('job-finance',a.id,name,detail):result('due', 'payment',name,detail).replace('data-due=', 'data-record="'+esc(p.id)+'" data-due=');
   });
  }else rows=planned().filter(a=>mode==='day'?a.date===day:a.date<day).map(workRow);
  results.innerHTML=rows.join('')||'<p>'+({find:'Nessun risultato. Prova con un altro nome o numero.',day:'Agenda libera per oggi.',old:'Nessun appuntamento passato ancora aperto.',late:'Nessuna rata scaduta.'})[mode]+'</p>';
@@ -425,7 +428,7 @@ function renderCashflow(){
   const date=new Date(now.getFullYear(),now.getMonth()-offset,1),key=date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0');
   const incoming=expenses.filter(x=>x.type==='income'&&String(x.date).startsWith(key)).reduce((s,x)=>s+Number(x.amount||0),0)+payments.filter(x=>getPaymentStatus(x)==='pagato'&&String(x.payment_date||x.due_date).startsWith(key)).reduce((s,x)=>s+Number(x.amount||0),0);
   const outgoing=expenses.filter(x=>x.type!=='income'&&String(x.date).startsWith(key)).reduce((s,x)=>s+Number(x.amount||0),0);
-  months.push({label:date.toLocaleDateString('it-IT',{month:'short'}).replace('.',''),incoming,outgoing});
+  months.push({key,label:date.toLocaleDateString('it-IT',{month:'short'}).replace('.',''),incoming,outgoing});
  }
  const maximum=Math.max(...months.flatMap(x=>[x.incoming,x.outgoing]),1),scale=Math.ceil(maximum/4)*4;
  const w=540,h=190,left=53,right=12,top=12,plotH=143,groupW=(w-left-right)/6;
@@ -435,13 +438,14 @@ function renderCashflow(){
   const cx=left+groupW*(i+.5),base=top+plotH,barW=14;
   for(const [idx,value,color] of [[0,m.incoming,'#63efba'],[1,m.outgoing,'#ff916a']]){const bh=value/scale*plotH;svg+='<rect x="'+(cx+(idx===0?-17:3))+'" y="'+(base-bh)+'" width="'+barW+'" height="'+Math.max(value>0?2:0,bh)+'" rx="3" fill="'+color+'"><title>'+escapeHTML(m.label+' · '+(idx===0?'Entrate: ':'Uscite: ')+money(value))+'</title></rect>';}
   svg+='<text x="'+cx+'" y="181" text-anchor="middle" fill="#b5b2ae" font-size="10" font-family="sans-serif">'+escapeHTML(m.label.toUpperCase())+'</text>';
+  svg+='<rect tabindex="0" role="button" aria-label="Movimenti '+m.key+'" data-tap="period" data-ref="'+m.key+'" fill="transparent" x="'+(cx-groupW/2)+'" y="0" width="'+groupW+'" height="190"/>';
  });
  svg+='</svg>';byId('cashflowChart').innerHTML=svg;
  if(!months.some(m=>m.incoming||m.outgoing))byId('cashflowChart').innerHTML='<div class="chart-empty">Il grafico si popolerà con i tuoi incassi e le tue spese.</div>';
 }
 function renderRecent(){
- const records=expenses.map(x=>({date:x.date,description:x.description||'Movimento',amount:Number(x.amount||0),income:x.type==='income',page:'expenses'})).concat(payments.filter(x=>getPaymentStatus(x)==='pagato').map(x=>({date:x.payment_date||x.due_date,description:'Pagamento · '+(findClient(x.client_id)?.name||'Cliente'),amount:Number(x.amount||0),income:true,page:'payments'}))).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,5);
- byId('recentMovements').innerHTML=records.length?records.map(r=>'<div class="movement-row"><span class="movement-icon '+(r.income?'':'expense')+'">'+icon('arrow')+'</span><div class="movement-info"><b>'+escapeHTML(r.description)+'</b><small>'+escapeHTML(formatDate(r.date))+' · '+(r.income?'Entrata':'Uscita')+'</small></div><strong class="'+(r.income?'green':'')+'">'+(r.income?'+':'−')+escapeHTML(money(r.amount))+'</strong></div>').join(''):'<div class="empty">Nessun movimento registrato.<br>Qui ritroverai le ultime entrate e uscite.</div>';
+ const records=expenses.map(x=>({kind:'movement',id:x.id,date:x.date,description:x.description||'Movimento',amount:Number(x.amount||0),income:x.type==='income',page:'expenses'})).concat(payments.filter(x=>getPaymentStatus(x)==='pagato').map(x=>({kind:'payment',id:x.id,date:x.payment_date||x.due_date,description:'Pagamento · '+(findClient(x.client_id)?.name||'Cliente'),amount:Number(x.amount||0),income:true,page:'payments'}))).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,5);
+ byId('recentMovements').innerHTML=records.length?records.map(r=>'<div class="movement-row" role="button" tabindex="0" data-tap="'+r.kind+'" data-ref="'+escapeHTML(r.id)+'"><span class="movement-icon '+(r.income?'':'expense')+'">'+icon('arrow')+'</span><div class="movement-info"><b>'+escapeHTML(r.description)+'</b><small>'+escapeHTML(formatDate(r.date))+' · '+(r.income?'Entrata':'Uscita')+'</small></div><strong class="'+(r.income?'green':'')+'">'+(r.income?'+':'−')+escapeHTML(money(r.amount))+'</strong></div>').join(''):'<div class="empty">Nessun movimento registrato.<br>Qui ritroverai le ultime entrate e uscite.</div>';
 }
 window.addEventListener('igea:render',()=>{
  renderCashflow();renderRecent();
@@ -451,7 +455,7 @@ window.addEventListener('igea:render',()=>{
 // Delegate generated card actions without interpolating IDs into JavaScript.
 document.addEventListener('click',event=>{
  const add=event.target.closest('[data-new]');if(add&&!add.closest('.page-heading,.quick-grid')){newRecord(add.dataset.new);return;}
- const appointment=event.target.closest('[data-appointment]');if(appointment){window.showPage('appointments');editProgrammedAppointment(appointment.dataset.appointment);return;}
+ const appointment=event.target.closest('[data-appointment]');if(appointment){window.studioOpenJob(appointment.dataset.appointment);return;}
  const docs=event.target.closest('[data-documents]');if(docs)openJobDocuments(docs.dataset.documents);
 });
 // Tasks transferred from the existing workflow must reveal their destination form.

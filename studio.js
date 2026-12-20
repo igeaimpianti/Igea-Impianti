@@ -61,7 +61,7 @@ function overview(){
  const debt=round(receivables().reduce((sum,r)=>sum+r.value,0));
  const delta=round(m.net-old.net);
  $("sOverview").innerHTML=`<div class="sBar"><span class="sLabel">CASSA · ${monthName(date).toUpperCase()}</span>${button("Report PDF","report")}</div>
- <div class="sAmount">${cash(m.net)}</div><p class="sMuted">${delta>0?"+":""}${cash(delta)} rispetto a ${monthName(prev)} (a parità di giorni)</p>
+ <div class="sAmount" role="button" tabindex="0" data-tap="month">${cash(m.net)}</div><p class="sMuted">${delta>0?"+":""}${cash(delta)} rispetto a ${monthName(prev)} (a parità di giorni)</p>
  <div class="sMetrics">${mini("Incassato",cash(m.inc))}${mini("Spese",cash(m.out))}${mini("Crediti totali",cash(debt))}</div>
  <small>Saldo fino a oggi. I crediti comprendono i lavori conclusi da saldare e le altre rate aperte.</small><div style="margin-top:12px"><svg class='sIcon' viewBox='0 0 24 24' aria-hidden='true'><path d='M3 7h18v13H3zM8 7V4h8v3M3 12h18m-10 0v2h2v-2'/></svg> ${button("Lavori e cantieri","jobs")}</div>`;
  $("sOverview").querySelectorAll(".sMetrics>div").forEach((el,i)=>{
@@ -504,6 +504,7 @@ function openOfficeSearch(){
  const input=d.querySelector("input"),message=d.querySelector("[role=status]"),results=d.querySelector(".sOfficeResults");
  const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
  const cashSearch=v=>v==null?"":[cash(v),Number(v).toFixed(2),Number(v)].join(" ");
+ let limit=30;
  function draw(){
   const q=norm(input.value),tokens=q.split(/\s+/);
   results.replaceChildren();
@@ -513,17 +514,18 @@ function openOfficeSearch(){
    if(tokens.every(word=>norm([kind,label,details].join(" ")).includes(word)))rows.push({kind,label,open});
   };
   clients.forEach(c=>match("Cliente",c.name,[c.city,c.email,c.phone,c.address].join(" "),()=>window.clientHistory(c.id)));
-  appointments.forEach(a=>match("Lavoro",jobDisplayTitle(a,findClient(a.client_id)),clientName(a.client_id)+" "+cashSearch(a.amount),()=>window.studioOpenJob(a.id)));
+  appointments.forEach(a=>match("Lavoro",clientName(a.client_id)+" · "+formatDate(a.date)+" · "+jobDisplayTitle(a,findClient(a.client_id)),[a.date,a.time,a.notes,a.description,a.status,cashSearch(a.amount)].join(" "),()=>window.studioOpenJob(a.id)));
   expenses.forEach(x=>match(x.type==="income"?"Entrata":"Spesa",x.description||"Movimento",clientName(x.client_id)+" "+cashSearch(x.amount)+" "+(x.category||""),b=>openRecord("movement",x.id,b)));
   payments.forEach(x=>match("Pagamento",clientName(x.client_id||byId(appointments,x.appointment_id)?.client_id),cashSearch(x.amount)+" "+(x.due_date||""),b=>openRecord("payment",x.id,b)));
   window.studioQuotes().forEach(x=>match("Preventivo",x.quote_number+" · "+clientName(x.client_id),(x.subject||"")+" "+cashSearch(x.total),b=>openRecord("quote",x.id,b)));
-  message.textContent=rows.length?(rows.length>30?"Prime 30 voci su "+rows.length:rows.length+" risultati"):"Nessun risultato.";
-  for(const item of rows.slice(0,30)){
+  message.textContent=rows.length?(rows.length>limit?"Prime "+limit+" voci su "+rows.length:rows.length+" risultati"):"Nessun risultato.";
+  for(const item of rows.slice(0,limit)){
    const b=document.createElement("button");b.type="button";b.className="sButton";b.textContent=item.kind+" · "+item.label+" ›";
    b.onclick=()=>{d.close();item.open(b);};results.append(b);
   }
+  if(rows.length>limit){const more=document.createElement("button");more.className="sButton";more.textContent="Mostra altri risultati";more.onclick=()=>{const n=limit;limit+=30;draw();results.children[n]?.focus()};results.append(more)}
  }
- input.addEventListener("input",draw);draw();input.focus();
+ input.addEventListener("input",()=>{limit=30;draw()});draw();input.focus();
 }
 const officeSearch=document.createElement("button");
 officeSearch.type="button";officeSearch.className="sButton sOfficeSearch";officeSearch.innerHTML=$("finder").querySelector("svg").outerHTML+"<span>Cerca clienti, lavori, importi e preventivi</span>";
@@ -622,6 +624,10 @@ function openRecord(kind,id,source){
   ${!dateField&&job.status==="programmato"?action("Modifica appuntamento","change",()=>{leave();editProgrammedAppointment(id);}):""}`;
  }
  const d=panel(title,body);
+ const related=kind==="movement"?byId(expenses,id)?.appointment_id:kind==="payment"?p?.appointment_id:kind==="balance"?id:null;
+ if(related&&byId(appointments,related)){
+  const go=document.createElement("button");go.className="sButton";go.textContent="Apri scheda lavoro ›";go.onclick=()=>{leave();studioOpenJob(related)};d.querySelector(".sBody").append(go);
+ }
  d.classList.add("dueDetail");
  d.setAttribute("aria-label",title);
  if(parent?.classList.contains("dueList")){
@@ -678,7 +684,7 @@ document.addEventListener("click",async e=>{
     else{
      localStorage.setItem(key,"on");
      if(window.Notification&&navigator.serviceWorker){
-      if(await Notification.requestPermission()==="granted")await navigator.serviceWorker.register("./sw.js?v=ii-20261220-17");
+      if(await Notification.requestPermission()==="granted")await navigator.serviceWorker.register("./sw.js?v=ii-20261220-18");
       else notify("Permesso negato. Consulta gli avvisi nella Panoramica.");
      }else notify("Notifiche non disponibili qui. Usa il calendario.");
     }
@@ -687,7 +693,7 @@ document.addEventListener("click",async e=>{
   }
  }catch(err){alert(err.name==="NotAllowedError"?"Verifica annullata o non disponibile.":err.message);}finally{if(!b.closest(".sPhotoTools"))b.disabled=false;}
 });
-Object.assign(officina,{panel,entries,credits:receivables,calendar:agendaExport,rate:laborRate,openSite:site,month:()=>officina.monthly(panel,entries,laborRate())});
+Object.assign(officina,{panel,openRecord,ledger,entries,credits:receivables,calendar:agendaExport,rate:laborRate,openSite:site,month:()=>officina.monthly(panel,entries,laborRate())});
 window.addEventListener("igea:render",refresh);window.addEventListener("igea:quotes",()=>{renderPlan();alerts();});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
 setInterval(alerts,60000);
