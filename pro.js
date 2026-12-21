@@ -214,7 +214,11 @@ async function jpeg(file){
 }
 function report(a){
  const c=findClient(a.client_id);
- open("Rapportino intervento",`<p>${esc(c?.name)} · ${esc(formatDate(a.date))}</p>
+ const detail=info(a);
+ const hasWarranty=/^\d{4}-\d{2}-\d{2}$/.test(detail.warranty||"");
+ const docTitle=hasWarranty?"Garanzia d’intervento":"Rapportino di intervento";
+ const docFilePrefix=hasWarranty?"Garanzia-d-intervento-IGEA-":"Rapportino-IGEA-";
+ open(docTitle,`<p>${esc(c?.name)} · ${esc(formatDate(a.date))}</p>
  <label>Data intervento<input type="date" id="rDate" value="${esc(a.date||today())}"></label>
  <label>Lavorazioni eseguite<textarea id="rWork" rows="4" placeholder="Descrivi le attività eseguite"></textarea></label>
  <label>Materiali utilizzati<textarea id="rMaterials"></textarea></label>
@@ -225,7 +229,6 @@ function report(a){
  <button class="secondary" id="rClear">Cancella firma</button>
  <div class="proBar"><button class="primary" id="rDownload">Scarica PDF</button><button class="secondary" id="rShare">Prepara per WhatsApp</button></div>
  <button class="secondary" id="rStore">Archivia nei documenti del lavoro</button>`);
- const detail=info(a);
  el("rMaterials").value=detail.usedMaterials||"";
  el("rWork").value=(detail.days||[]).filter(x=>x.note&&x.note!=="Cronometro").map(x=>formatDate(x.date)+" · "+x.note).join("\n");
  const control=new AbortController();dlg._draftSignal=control.signal;
@@ -252,7 +255,7 @@ function report(a){
   logo.getContext("2d").drawImage(logoImg,0,0,logo.width,logo.height);
   let y=0;
   const ink=[23,25,28], muted=[82,86,92], gold=[158,124,65], border=[221,224,227];
-  d.setProperties({title:"Rapportino di intervento | IGEA Impianti",author:"IGEA Impianti"});
+  d.setProperties({title:docTitle+" | IGEA Impianti",author:"IGEA Impianti"});
   function type(size=10,weight="normal",color=ink){
    d.setFont("helvetica",weight);d.setFontSize(size);d.setTextColor(...color);
   }
@@ -260,7 +263,7 @@ function report(a){
    d.setFillColor(...ink);d.rect(0,0,210,46,"F");
    d.addImage(logo,"PNG",15,14,66,17.875,"igea-logo");
    type(9,"bold",[218,186,128]);d.text("DOCUMENTI DI LAVORO",195,17,{align:"right"});
-   type(19,"bold",[255,255,255]);d.text("Rapportino di intervento",195,28,{align:"right"});
+   type(19,"bold",[255,255,255]);d.text(docTitle,195,28,{align:"right"});
    type(9,"normal",[223,225,228]);
    d.text(formatDate(date)+"  |  Rif. "+String(a.id).slice(0,8).toUpperCase(),195,36,{align:"right"});
    d.setDrawColor(...gold);d.setLineWidth(.5);d.line(0,46,210,46);y=54;
@@ -285,7 +288,7 @@ function report(a){
   block("LAVORAZIONI ESEGUITE",el("rWork").value);
   block("MATERIALI UTILIZZATI",el("rMaterials").value);
   if(detail.hours)block("ORE COMPLESSIVE DEL LAVORO",String(detail.hours).replace(".",","));
-  if(/^\d{4}-\d{2}-\d{2}$/.test(detail.warranty||"")){
+  if(hasWarranty){
    fit(26);d.setFillColor(247,245,240);d.roundedRect(15,y,180,20,2,2,"F");
    d.setFillColor(...gold);d.rect(15,y,1,20,"F");
    type(8.5,"bold",gold);d.text("GARANZIA",21,y+7);
@@ -313,7 +316,7 @@ function report(a){
    type(8,"bold",muted);d.text("IGEA IMPIANTI",15,288);
    type(8,"normal",muted);d.text(i+" / "+pages,195,288,{align:"right"});
   }
-  return new File([d.output("blob")],"Rapportino-IGEA-"+date+".pdf",{type:"application/pdf"});
+  return new File([d.output("blob")],docFilePrefix+date+".pdf",{type:"application/pdf"});
  }
  for(const id of ["rDownload","rShare","rStore"])el(id).onclick=async()=>{
   dlg.inert=true;status("Preparazione PDF…");
@@ -333,7 +336,7 @@ function report(a){
     jobDocuments.unshift(ins.data);cleanup();el(id).disabled=true;
     try{if(jobStore.get(a.id).change===detail.change)jobStore.write(a.id,{usedMaterials:el("rMaterials").value.trim()});}catch{status("PDF archiviato. Salva i materiali nel cantiere.");return;}status("Archiviato nei documenti del lavoro.");
    }else if(id==="rShare"&&navigator.canShare?.({files:[file]})){
-    await navigator.share({files:[file],title:"Rapportino IGEA"});status("Condivisione completata.");
+    await navigator.share({files:[file],title:docTitle});status("Condivisione completata.");
    }else{
     const link=document.createElement("a");link.href=URL.createObjectURL(file);link.download=file.name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);status(id==="rShare"?"Condivisione diretta non disponibile. Allega il PDF scaricato su WhatsApp.":"Scaricamento avviato.");
    }
