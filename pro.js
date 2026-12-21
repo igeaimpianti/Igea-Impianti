@@ -247,40 +247,72 @@ function report(a){
   if(signed&&!el("rPerson").value.trim())throw Error("Indica il nome del firmatario.");
   const d=new window.jspdf.jsPDF({unit:"mm",format:"a4",compress:true});
   const date=el("rDate").value;
-  const logo=new Image();logo.src="assets/igea-original.png";await logo.decode();
+  const logoImg=new Image();logoImg.src="assets/igea-logo-bianco.svg?v=1";await logoImg.decode();
+  const logo=document.createElement("canvas");logo.width=1008;logo.height=273;
+  logo.getContext("2d").drawImage(logoImg,0,0,logo.width,logo.height);
   let y=0;
+  const ink=[23,25,28], muted=[82,86,92], gold=[158,124,65], border=[221,224,227];
+  d.setProperties({title:"Rapportino di intervento | IGEA Impianti",author:"IGEA Impianti"});
+  function type(size=10,weight="normal",color=ink){
+   d.setFont("helvetica",weight);d.setFontSize(size);d.setTextColor(...color);
+  }
   function header(){
-   d.addImage(logo,"PNG",1,0,74,49.33,"igea-logo");
-   d.setFont("helvetica","bold");d.setTextColor(25,25,26);d.setFontSize(15);d.text("RAPPORTINO DI INTERVENTO",195,21,{align:"right"});
-   d.setFont("helvetica","normal");d.setFontSize(10);d.text(formatDate(date)+"   /   "+String(a.id).slice(0,8).toUpperCase(),195,30,{align:"right"});
-   d.setDrawColor(173,151,108);d.setLineWidth(.5);d.line(15,44,195,44);y=54;
+   d.setFillColor(...ink);d.rect(0,0,210,46,"F");
+   d.addImage(logo,"PNG",15,14,66,17.875,"igea-logo");
+   type(9,"bold",[218,186,128]);d.text("DOCUMENTI DI LAVORO",195,17,{align:"right"});
+   type(19,"bold",[255,255,255]);d.text("Rapportino di intervento",195,28,{align:"right"});
+   type(9,"normal",[223,225,228]);
+   d.text(formatDate(date)+"  |  Rif. "+String(a.id).slice(0,8).toUpperCase(),195,36,{align:"right"});
+   d.setDrawColor(...gold);d.setLineWidth(.5);d.line(0,46,210,46);y=54;
   }
   function fit(h){if(y+h>275){d.addPage();header();}}
+  function section(title){
+   type(8.5,"bold",gold);d.text(title,15,y+3);
+   d.setDrawColor(...border);d.setLineWidth(.25);d.line(15,y+5.5,195,y+5.5);y+=11;
+  }
   function block(title,text){
    if(!text)return;
-   fit(16);d.setFont("helvetica","bold");d.setTextColor(104,82,45);d.setFontSize(10);d.text(title,15,y);y+=7;
-   d.setFont("helvetica","normal");d.setFontSize(10);
-   for(const line of d.splitTextToSize(text,178)){fit(6);d.setFont("helvetica","normal");d.setFontSize(10);d.setTextColor(25,25,26);d.text(line,15,y);y+=5;}
+   type(10);
+   const lines=String(text).split(/\r?\n/).flatMap(s=>s?d.splitTextToSize(s,180):[""]);
+   fit(18);section(title);
+   for(const line of lines){
+    fit(5.5);type(10);d.text(line,15,y);y+=5.5;
+   }
    y+=6;
   }
-  header();block("CLIENTE",[c?.name,c?.address,c?.city].filter(Boolean).join(" · "));
-  block("LAVORAZIONI ESEGUITE",el("rWork").value);block("MATERIALI UTILIZZATI",el("rMaterials").value);
+  header();
+  block("CLIENTE E SEDE", [c?.name,[c?.address,c?.city].filter(Boolean).join(" · ")].filter(Boolean).join("\n"));
+  block("LAVORAZIONI ESEGUITE",el("rWork").value);
+  block("MATERIALI UTILIZZATI",el("rMaterials").value);
   if(detail.hours)block("ORE COMPLESSIVE DEL LAVORO",String(detail.hours).replace(".",","));
-  for(const [id,title] of [["rBefore","PRIMA"],["rAfter","DOPO"]]){
+  if(/^\d{4}-\d{2}-\d{2}$/.test(detail.warranty||"")){
+   fit(26);d.setFillColor(247,245,240);d.roundedRect(15,y,180,20,2,2,"F");
+   d.setFillColor(...gold);d.rect(15,y,1,20,"F");
+   type(8.5,"bold",gold);d.text("GARANZIA",21,y+7);
+   type(10);d.text("Scadenza registrata",21,y+15);
+   type(11,"bold");d.text(formatDate(detail.warranty),189,y+15,{align:"right"});y+=27;
+  }
+  for(const [id,title] of [["rBefore","FOTO PRIMA"],["rAfter","FOTO DOPO"]]){
    const files=Array.from(el(id).files);
    for(let i=0;i<files.length;i+=2){
-    fit(61);d.setFont("helvetica","bold");d.setTextColor(104,82,45);d.text(title,15,y);y+=4;
+    fit(66);section(title);
     for(const [j,file] of files.slice(i,i+2).entries()){
-     const img=await jpeg(file),k=Math.min(86/img.w,49/img.h);
+     const img=await jpeg(file),k=Math.min(86/img.w,46/img.h);
      d.addImage(img.src,"JPEG",15+j*92,y,img.w*k,img.h*k);
     }
-    y+=55;
+    y+=51;
    }
   }
-  fit(signed?51:17);block("FIRMA PER PRESA VISIONE",signed?el("rPerson").value:"Firma non acquisita");
-  if(signed){fit(31);d.addImage(pad.toDataURL(),"PNG",15,y,84,28);}
+  fit(signed?49:20);section("FIRMA PER PRESA VISIONE");
+  type(10,signed?"bold":"normal");d.text(el("rPerson").value.trim()||"Firma non acquisita",15,y);y+=4;
+  if(signed)d.addImage(pad.toDataURL(),"PNG",15,y,84,28);
+  else if(el("rPerson").value.trim()){type(9,"normal",muted);d.text("Firma non acquisita",15,y+2);}
   const pages=d.getNumberOfPages();
-  for(let i=1;i<=pages;i++){d.setPage(i);d.setTextColor(90,88,84);d.setFontSize(8);d.text("IGEA IMPIANTI    /    "+i+" di "+pages,195,287,{align:"right"});}
+  for(let i=1;i<=pages;i++){
+   d.setPage(i);d.setDrawColor(...border);d.line(15,282,195,282);
+   type(8,"bold",muted);d.text("IGEA IMPIANTI",15,288);
+   type(8,"normal",muted);d.text(i+" / "+pages,195,288,{align:"right"});
+  }
   return new File([d.output("blob")],"Rapportino-IGEA-"+date+".pdf",{type:"application/pdf"});
  }
  for(const id of ["rDownload","rShare","rStore"])el(id).onclick=async()=>{
