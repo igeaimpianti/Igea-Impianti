@@ -6882,7 +6882,7 @@ function offerScannedExpense(doc,appointment,onDone,alreadyRecorded=false){
     const modal=$("modal"),content=$("modalContent");
     const note=appointment
         ? "Il PDF è nei documenti del lavoro. Vuoi registrare anche una spesa?"
-        : "Il foglio è ritagliato. Puoi scaricare il PDF o registrare una spesa.";
+        : "Il PDF non viene allegato alla spesa. Per conservarlo, premi Scarica PDF.";
     content.innerHTML=`
         <h2>Documento pronto</h2><p class="sub">${escapeHTML(note)}</p>
         <p><b>${escapeHTML(doc.name)}</b></p>
@@ -6924,7 +6924,18 @@ function offerScannedExpense(doc,appointment,onDone,alreadyRecorded=false){
             errorBox.textContent="Spesa non confermata: "+(e.message||"controlla la connessione.");
             return;
         }
-        try{renderAll();onDone();}finally{toast("Spesa salvata.");}
+        try{
+            renderAll();
+            if(appointment){onDone();return;}
+            content.innerHTML=`
+                <h2>Spesa salvata</h2>
+                <p class="sub">Il PDF non è allegato alla spesa. Puoi ancora scaricarlo prima di chiudere.</p>
+                <p><b>${escapeHTML(doc.name)}</b></p>
+                <button type="button" class="primary" id="scanDownloadSavedPDF">Scarica PDF</button>
+                <button type="button" class="secondary" id="scanExpenseDone">Chiudi</button>`;
+            $("scanDownloadSavedPDF").addEventListener("click",()=>downloadScannedDocument(doc));
+            $("scanExpenseDone").addEventListener("click",onDone);
+        }finally{toast("Spesa salvata.");}
     });
 }
 
