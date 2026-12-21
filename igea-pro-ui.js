@@ -507,7 +507,7 @@ if(typeof window.renderDashboard==='function'){
 }
 // Load scanning only when needed; the SDK and PDF dependencies retain their existing versions.
 let scannerRequested=false;
-for(const name of ['openJobDocuments','openAllDocuments','startDocumentScan','startDocumentScanAndUpload'])if(typeof window[name]==='function'){
+for(const name of ['openJobDocuments','openAllDocuments','startDocumentScan','startDocumentScanAndUpload','startExpenseDocumentScan'])if(typeof window[name]==='function'){
  const original=window[name];window[name]=function(...args){
   if(!scannerRequested){scannerRequested=true;const script=document.createElement('script');script.src='https://docs.opencv.org/4.x/opencv.js';script.async=true;document.head.appendChild(script);}
   return original.apply(this,args);

@@ -3528,8 +3528,9 @@ async function confirmCompletion(id){
         );
 
 
+    let scannedAtCompletion=[];
     try{
-        await uploadPendingScans(updatedAppointment);
+        scannedAtCompletion=await uploadPendingScans(updatedAppointment);
     }catch(documentError){
         console.error(documentError);
         alert("Lavoro completato, ma non sono riuscito a salvare uno dei documenti:\n"+documentError.message);
@@ -3601,6 +3602,11 @@ async function confirmCompletion(id){
 
     }
 
+
+    if(scannedAtCompletion.length){
+        const doc=scannedAtCompletion.length===1?scannedAtCompletion[0]:{name:scannedAtCompletion.length+" documenti"};
+        offerScannedExpense(doc,updatedAppointment,()=>openJobDocuments(id),!!saved.expense);
+    }
 
     }finally{
 
@@ -6367,7 +6373,11 @@ function pickDocumentFiles(callback){
 }
 
 function startDocumentScan(appointmentId){
-    pickDocumentFiles(files=>prepareScannedPDF(appointmentId,files));
+    pickDocumentFiles(files=>runScannedDocument(files,appointmentId,"completion"));
+}
+
+function startExpenseDocumentScan(){
+    pickDocumentFiles(files=>runScannedDocument(files,null,"expense"));
 }
 
 async function fileToCanvas(file,maxSide=2600){
@@ -6390,14 +6400,18 @@ function defaultScanCorners(w,h){
 }
 
 function orderCorners(points){
-    const p=points.map(x=>({x:Number(x.x),y:Number(x.y)}));
-    const sum=p.map(x=>x.x+x.y), diff=p.map(x=>x.x-x.y);
-    return [
-        p[sum.indexOf(Math.min(...sum))],
-        p[diff.indexOf(Math.max(...diff))],
-        p[sum.indexOf(Math.max(...sum))],
-        p[diff.indexOf(Math.min(...diff))]
-    ];
+    const c=points.reduce((a,p)=>({x:a.x+p.x/4,y:a.y+p.y/4}),{x:0,y:0});
+    const p=points.map(v=>({x:Number(v.x),y:Number(v.y)}))
+        .sort((a,b)=>Math.atan2(a.y-c.y,a.x-c.x)-Math.atan2(b.y-c.y,b.x-c.x));
+    const first=p.reduce((best,v,i)=>v.x+v.y<p[best].x+p[best].y?i:best,0);
+    return p.slice(first).concat(p.slice(0,first));
+}
+
+function scanCornersValid(points) {
+    return points?.length===4 && points.every((a,i)=>{
+        const b=points[(i+1)%4],c=points[(i+2)%4];
+        return (b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x)>50;
+    });
 }
 
 async function autoDetectDocument(canvas){
@@ -6531,20 +6545,17 @@ async function openScanEditor(file,index,total){
     $("modal").classList.add("modal-center");
     $("modal").classList.remove("hidden");
 
-    // Multi-pass detector: original + contrast/threshold variants.
-    const corners=await autoDetectDocumentPro(canvas);
-    const warped=warpDocument(canvas,corners);
-    const cleaned=enhanceScanCanvas(warped);
-
+    const detected=await autoDetectDocumentPro(canvas);
     return await new Promise(resolve=>{
-        scanSession={canvas,corners,previewCanvas:cleaned,resolve,index,total};
-        showScanFinalPreviewAuto();
+        scanSession={canvas,corners:detected||defaultScanCorners(canvas.width,canvas.height),previewCanvas:null,resolve,index,total};
+        if(!detected){scanBackToCorners();return;}
+        scanAcceptPage();
     });
 }
 
 async function autoDetectDocumentPro(canvas){
-    const ok=await waitForOpenCV();
-    if(!ok)return defaultScanCorners(canvas.width,canvas.height);
+    const ok=await waitForOpenCV(4500);
+    if(!ok)return null;
 
     let src,gray,small;
     try{
@@ -6582,7 +6593,7 @@ async function autoDetectDocumentPro(canvas){
                 for(let i=0;i<contours.size();i++){
                     const cnt=contours.get(i);
                     const area=Math.abs(cv.contourArea(cnt));
-                    if(area<imgArea*.18){cnt.delete();continue;}
+                    if(area<imgArea*.055||area>imgArea*.985){cnt.delete();continue;}
                     const peri=cv.arcLength(cnt,true);
                     const approx=new cv.Mat();
                     cv.approxPolyDP(cnt,approx,.018*peri,true);
@@ -6591,8 +6602,21 @@ async function autoDetectDocumentPro(canvas){
                         for(let r=0;r<4;r++)pts.push({x:approx.intPtr(r,0)[0],y:approx.intPtr(r,0)[1]});
                         const ordered=orderCorners(pts);
                         const edgePenalty=ordered.reduce((a,p)=>a+(Math.min(p.x,p.y,small.cols-p.x,small.rows-p.y)<4?1:0),0);
-                        const score=area/imgArea-edgePenalty*.08;
-                        if(score>bestScore){bestScore=score;best=ordered;}
+                        if(scanCornersValid(ordered)&&edgePenalty<3){
+                            // A bright paper interior is a better candidate than a large dark
+                            // object beside it. Use the median so printed lines are not penalized.
+                            const levels=[];
+                            for(const u of [.25,.5,.75])for(const v of [.25,.5,.75]){
+                                const xx=(1-v)*((1-u)*ordered[0].x+u*ordered[1].x)+v*((1-u)*ordered[3].x+u*ordered[2].x);
+                                const yy=(1-v)*((1-u)*ordered[0].y+u*ordered[1].y)+v*((1-u)*ordered[3].y+u*ordered[2].y);
+                                const x=Math.max(0,Math.min(small.cols-1,Math.round(xx)));
+                                const y=Math.max(0,Math.min(small.rows-1,Math.round(yy)));
+                                levels.push(small.ucharPtr(y,x)[0]);
+                            }
+                            levels.sort((a,b)=>a-b);
+                            const score=Math.sqrt(area/imgArea)*.60+(levels[4]/255)*.40-edgePenalty*.13;
+                            if(score>bestScore){bestScore=score;best=ordered;}
+                        }
                     }
                     approx.delete();cnt.delete();
                 }
@@ -6600,53 +6624,35 @@ async function autoDetectDocumentPro(canvas){
             }
         }
         variants.forEach(x=>x.delete());
-        if(!best)return defaultScanCorners(canvas.width,canvas.height);
+        if(!best)return null;
         return best.map(p=>({x:p.x/scale,y:p.y/scale}));
     }catch(e){
         console.warn("Rilevamento automatico avanzato:",e);
-        return defaultScanCorners(canvas.width,canvas.height);
+        return null;
     }finally{
         [src,gray,small].forEach(x=>{try{x?.delete?.()}catch{}});
     }
 }
 
-function showScanFinalPreviewAuto(){
-    if(!scanSession?.previewCanvas)return;
-    const p=scanSession.previewCanvas;
-    const preview=document.createElement("canvas");
-    const max=1000,scale=Math.min(1,max/Math.max(p.width,p.height));
-    preview.width=Math.round(p.width*scale);preview.height=Math.round(p.height*scale);
-    preview.getContext("2d",{alpha:false}).drawImage(p,0,0,preview.width,preview.height);
-    const data=preview.toDataURL("image/jpeg",.94);
-    $("modalContent").innerHTML=`
-        <h2>Documento pronto</h2>
-        <p class="sub">Ritagliato e raddrizzato automaticamente · Colore pulito.</p>
-        <div style="background:#e9eaec;padding:14px;border-radius:16px;display:flex;justify-content:center">
-          <div style="background:#fff;width:min(100%,430px);aspect-ratio:210/297;box-shadow:0 5px 22px rgba(0,0,0,.16);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box">
-            <img src="${data}" style="max-width:100%;max-height:100%;object-fit:contain">
-          </div>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
-          <button class="secondary" onclick="scanRetakeCurrent()"><svg class="sIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg> Rifai foto</button>
-          <button class="success" onclick="scanConfirmPreview()">✓ Conferma</button>
-        </div>
-        <button class="danger" style="width:100%;margin-top:8px" onclick="scanCancelAll()">Annulla scansione</button>`;
-}
-
 async function scanResetCorners(){
     if(!scanSession)return;
-    scanSession.corners=await autoDetectDocument(scanSession.canvas);
+    const snap=scanSession;
+    const corners=await autoDetectDocumentPro(snap.canvas);
+    if(scanSession!==snap)return;
+    if(corners)snap.corners=corners;
+    else toast("Bordi non rilevati. Regola i quattro angoli a mano.");
     drawScanEditor();
 }
 
 function scanCancelAll(){
     if(!scanSession)return;
-    const r=scanSession.resolve;scanSession=null;closeModal();r(null);
+    const r=scanSession.resolve;scanSession=null;r(null);
 }
 
 function scanAcceptPage(){
     if(!scanSession)return;
     const originalSession=scanSession;
+    if(!scanCornersValid(originalSession.corners)){toast("Posiziona i quattro angoli in ordine sul foglio.");return;}
     const result=enhanceScanCanvas(warpDocument(originalSession.canvas,originalSession.corners));
     scanSession.previewCanvas=result;
     scanSession.originalCorners=originalSession.corners.map(p=>({...p}));
@@ -6662,11 +6668,11 @@ function showScanFinalPreview(){
     preview.getContext("2d",{alpha:false}).drawImage(p,0,0,preview.width,preview.height);
     const data=preview.toDataURL("image/jpeg",.92);
     $("modalContent").innerHTML=`
-        <h2>Anteprima A4</h2>
-        <p class="sub">Controlla il risultato prima di salvarlo.</p>
+        <h2>Solo il documento</h2>
+        <p class="sub">Controlla che l’anteprima contenga solo il foglio. Se serve, modifica i bordi.</p>
         <div style="background:#e9eaec;padding:14px;border-radius:16px;display:flex;justify-content:center">
-          <div style="background:#fff;width:min(100%,430px);aspect-ratio:210/297;box-shadow:0 5px 22px rgba(0,0,0,.16);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box">
-            <img src="${data}" style="max-width:100%;max-height:100%;object-fit:contain">
+          <div style="max-width:min(100%,430px);box-shadow:0 5px 22px rgba(0,0,0,.16)">
+            <img src="${data}" alt="Anteprima del documento ritagliato" style="display:block;max-width:100%;max-height:52vh;object-fit:contain">
           </div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
@@ -6706,21 +6712,23 @@ function scanRetakeCurrent(){
     const old=scanSession, resolve=old.resolve, index=old.index,total=old.total;
     pickDocumentFiles(async files=>{
         if(!files?.length)return;
-        const canvas=await fileToCanvas(files[0],3000);
-        const corners=await autoDetectDocumentPro(canvas);
-        const previewCanvas=enhanceScanCanvas(warpDocument(canvas,corners));
-        scanSession={canvas,corners,previewCanvas,resolve,index,total};
-        showScanFinalPreviewAuto();
+        try{
+            const canvas=await fileToCanvas(files[0],3000);
+            const detected=await autoDetectDocumentPro(canvas);
+            if(scanSession!==old)return;
+            scanSession={canvas,corners:detected||defaultScanCorners(canvas.width,canvas.height),previewCanvas:null,resolve,index,total};
+            if(detected)scanAcceptPage();else scanBackToCorners();
+        }catch(e){if(scanSession===old)toast("Non riesco ad aprire la nuova foto.");}
     });
 }
 
 function warpDocument(source,corners){
-    const p=orderCorners(corners);
+    const p=corners;
     const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-    let w=Math.max(dist(p[0],p[1]),dist(p[3],p[2]));
-    let h=Math.max(dist(p[0],p[3]),dist(p[1],p[2]));
-    w=Math.max(300,Math.min(2800,Math.round(w)));
-    h=Math.max(300,Math.min(3800,Math.round(h)));
+    const rawW=Math.max(dist(p[0],p[1]),dist(p[3],p[2]));
+    const rawH=Math.max(dist(p[0],p[3]),dist(p[1],p[2]));
+    const scale=Math.min(1,2800/Math.max(rawW,rawH));
+    const w=Math.max(2,Math.round(rawW*scale)),h=Math.max(2,Math.round(rawH*scale));
 
     if(window.cv && cv.Mat){
         let src,dst,srcTri,dstTri,M;
@@ -6736,12 +6744,35 @@ function warpDocument(source,corners){
         finally{[src,dst,srcTri,dstTri,M].forEach(x=>{try{x?.delete?.()}catch{}});}
     }
 
-    // Fallback: crop bounding box if OpenCV is unavailable.
-    const xs=p.map(x=>x.x),ys=p.map(x=>x.y);
-    const x=Math.max(0,Math.min(...xs)),y=Math.max(0,Math.min(...ys));
-    const cw=Math.min(source.width-x,Math.max(...xs)-x),ch=Math.min(source.height-y,Math.max(...ys)-y);
-    const out=document.createElement("canvas");out.width=Math.round(cw);out.height=Math.round(ch);
-    out.getContext("2d",{alpha:false}).drawImage(source,x,y,cw,ch,0,0,out.width,out.height);
+    return warpScanWithoutOpenCV(source,p,w,h);
+}
+
+function warpScanWithoutOpenCV(source,p,w,h){
+    // Project the whole quadrilateral, not its bounding rectangle: even without
+    // OpenCV, pixels outside the sheet must not reappear in the final PDF.
+    const cap=Math.min(1,1800/Math.max(w,h));
+    const out=document.createElement("canvas");
+    out.width=Math.max(2,Math.round(w*cap));out.height=Math.max(2,Math.round(h*cap));
+    const [a,b,c,d]=p;
+    const dx1=b.x-c.x,dx2=d.x-c.x,dy1=b.y-c.y,dy2=d.y-c.y;
+    const dx3=a.x-b.x+c.x-d.x,dy3=a.y-b.y+c.y-d.y;
+    const determinant=dx1*dy2-dx2*dy1;
+    const g=(dx3*dy2-dx2*dy3)/determinant,hp=(dx1*dy3-dx3*dy1)/determinant;
+    const ax=b.x-a.x+g*b.x,bx=d.x-a.x+hp*d.x;
+    const ay=b.y-a.y+g*b.y,by=d.y-a.y+hp*d.y;
+    const src=source.getContext("2d").getImageData(0,0,source.width,source.height).data;
+    const ctx=out.getContext("2d",{alpha:false}), pixels=ctx.createImageData(out.width,out.height);
+    for(let y=0;y<out.height;y++){
+        const v=(y+.5)/out.height;
+        for(let x=0;x<out.width;x++){
+            const u=(x+.5)/out.width, z=1+g*u+hp*v;
+            const sx=Math.max(0,Math.min(source.width-1,Math.floor((ax*u+bx*v+a.x)/z)));
+            const sy=Math.max(0,Math.min(source.height-1,Math.floor((ay*u+by*v+a.y)/z)));
+            const i=(sy*source.width+sx)*4,j=(y*out.width+x)*4;
+            pixels.data[j]=src[i];pixels.data[j+1]=src[i+1];pixels.data[j+2]=src[i+2];pixels.data[j+3]=255;
+        }
+    }
+    ctx.putImageData(pixels,0,0);
     return out;
 }
 
@@ -6784,38 +6815,120 @@ function enhanceScanCanvas(canvas){
     }
 }
 
-async function prepareScannedPDF(appointmentId,files){
-    const pages=[];
-    for(let i=0;i<files.length;i++){
-        const page=await openScanEditor(files[i],i,files.length);
-        if(!page){renderPendingScans();return;}
-        pages.push(page);
-    }
-
-    const name=prompt("Nome del PDF (es. gl-security)","documento");
-    if(!name){renderPendingScans();return;}
-
+function buildScannedPDF(pages){
     const {jsPDF}=window.jspdf;
-    const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});
-    pages.forEach((canvas,i)=>{
-        if(i>0)pdf.addPage();
-        const data=canvas.toDataURL("image/jpeg",.97);
-        const pw=210,ph=297,margin=8,maxW=pw-margin*2,maxH=ph-margin*2;
-        pdf.setFillColor(255,255,255);
-        pdf.rect(0,0,pw,ph,"F");
-        const ratio=Math.min(maxW/canvas.width,maxH/canvas.height);
-        const w=canvas.width*ratio,h=canvas.height*ratio;
-        pdf.addImage(data,"JPEG",(pw-w)/2,(ph-h)/2,w,h,undefined,"MEDIUM");
+    let pdf;
+    pages.forEach(({width,height,data},i)=>{
+        const scale=297/Math.max(width,height),w=width*scale,h=height*scale;
+        const orientation=w>h?"landscape":"portrait";
+        const format=[w,h];
+        if(!i)pdf=new jsPDF({unit:"mm",format,orientation,compress:true});
+        else pdf.addPage(format,orientation);
+        pdf.addImage(data,"JPEG",0,0,w,h,undefined,"MEDIUM");
     });
-
-    const safe=(name.toLowerCase().endsWith(".pdf")?name:name+".pdf").replace(/[^a-zA-Z0-9._-]/g,"-");
-    pendingScans.push({appointmentId,name:safe,blob:pdf.output("blob")});
-    renderPendingScans();closeModal();
-    toast("Scansione A4 pulita e pronta");
+    return pdf.output("blob");
 }
 
-async function uploadPendingScans(appointment){
-    const selected=pendingScans.filter(x=>String(x.appointmentId)===String(appointment.id));
+let documentScanBusy=false;
+async function runScannedDocument(files,appointmentId,mode){
+    if(documentScanBusy)return;
+    documentScanBusy=true;
+    const modal=$("modal"),content=$("modalContent");
+    const modalClass=modal.className,savedNodes=[...content.childNodes];
+    let scanned=null;
+    try{
+        const pages=[];
+        for(let i=0;i<files.length;i++){
+            const page=await openScanEditor(files[i],i,files.length);
+            if(!page)return;
+            pages.push({width:page.width,height:page.height,data:page.toDataURL("image/jpeg",.94)});
+            page.width=page.height=1;
+        }
+        const label=mode==="expense"?"Scontrino o fattura":"Documento";
+        const answer=prompt("Nome del PDF",label);
+        if(answer===null)return;
+        const name=(answer.trim().replace(/\.pdf$/i,"")||label).replace(/[^a-zA-Z0-9._ -]/g,"-")+".pdf";
+        scanned={appointmentId,name,blob:buildScannedPDF(pages)};
+    }catch(error){
+        alert("Scansione non salvata: "+error.message);
+    }finally{
+        scanSession=null;documentScanBusy=false;
+        content.replaceChildren(...savedNodes);modal.className=modalClass;
+    }
+    if(!scanned)return;
+    if(mode==="completion"){
+        pendingScans.push(scanned);
+        renderPendingScans();
+        toast("Documento pronto. Sarà salvato quando chiudi il lavoro.");
+    }else if(mode==="expense"){
+        offerScannedExpense(scanned,null,()=>closeModal());
+    }else{
+        const appointment=appointments.find(x=>String(x.id)===String(appointmentId));
+        if(!appointment){toast("Lavoro non trovato. Scansione non salvata.");return;}
+        try{
+            await uploadPendingScans(appointment,[scanned]);
+            offerScannedExpense(scanned,appointment,()=>openJobDocuments(appointment.id));
+        }catch(e){alert("Errore salvataggio documento:\n"+e.message);}
+    }
+}
+
+function downloadScannedDocument(doc){
+    const url=URL.createObjectURL(doc.blob),link=document.createElement("a");
+    link.href=url;link.download=doc.name;document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),120000);
+}
+
+function offerScannedExpense(doc,appointment,onDone,alreadyRecorded=false){
+    const modal=$("modal"),content=$("modalContent");
+    const note=appointment
+        ? "Il PDF è nei documenti del lavoro. Vuoi registrare anche una spesa?"
+        : "Il foglio è ritagliato. Puoi scaricare il PDF o registrare una spesa.";
+    content.innerHTML=`
+        <h2>Documento pronto</h2><p class="sub">${escapeHTML(note)}</p>
+        <p><b>${escapeHTML(doc.name)}</b></p>
+        ${alreadyRecorded?'<p class="sub">Hai già indicato una spesa nella chiusura del lavoro. Aggiungine un’altra solo se è una voce diversa.</p>':''}
+        ${appointment?"":'<button type="button" class="secondary" id="scanDownloadPDF">Scarica PDF</button>'}
+        <form id="scanExpenseForm">
+            <label for="scanExpenseAmount">Importo in euro</label>
+            <input id="scanExpenseAmount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0,00" required>
+            <label for="scanExpenseLabel">Descrizione</label>
+            <input id="scanExpenseLabel" maxlength="160" placeholder="Es. materiale elettrico" required>
+            <label for="scanExpenseDate">Data</label>
+            <input id="scanExpenseDate" type="date" value="${today()}" required>
+            <label for="scanExpenseCategory">Categoria (facoltativa)</label>
+            <input id="scanExpenseCategory" maxlength="100" placeholder="Es. Materiale">
+            <p id="scanExpenseError" class="sub" role="status"></p>
+            <button type="submit" class="primary" id="scanExpenseSave">Conferma e salva spesa</button>
+            <button type="button" class="secondary" id="scanExpenseSkip">${appointment?"Tieni solo il documento":"Chiudi senza registrare"}</button>
+        </form>`;
+    modal.classList.add("modal-center");modal.classList.remove("hidden");
+    const form=$("scanExpenseForm"),save=$("scanExpenseSave"),skip=$("scanExpenseSkip"),errorBox=$("scanExpenseError");
+    $("scanDownloadPDF")?.addEventListener("click",()=>downloadScannedDocument(doc));
+    let saving=false;
+    skip.addEventListener("click",()=>{if(!saving)onDone();});
+    form.addEventListener("submit",async event=>{
+        event.preventDefault();
+        if(saving||!form.reportValidity())return;
+        const amount=Number($("scanExpenseAmount").value),description=$("scanExpenseLabel").value.trim();
+        if(!Number.isFinite(amount)||amount<=0||!description){errorBox.textContent="Inserisci importo e descrizione.";return;}
+        const payload={type:"expense",amount,description,date:$("scanExpenseDate").value,
+            category:$("scanExpenseCategory").value.trim(),notes:"",
+            client_id:appointment?.client_id||null,appointment_id:appointment?.id||null};
+        saving=true;save.disabled=skip.disabled=true;errorBox.textContent="";
+        try{
+            const {data,error}=await supabaseClient.from("expenses").insert(payload).select().single();
+            if(error)throw error;
+            expenses.unshift(data);
+        }catch(e){
+            saving=false;save.disabled=skip.disabled=false;
+            errorBox.textContent="Spesa non confermata: "+(e.message||"controlla la connessione.");
+            return;
+        }
+        try{renderAll();onDone();}finally{toast("Spesa salvata.");}
+    });
+}
+
+async function uploadPendingScans(appointment,selected=pendingScans.filter(x=>String(x.appointmentId)===String(appointment.id))){
     for(const doc of selected){
         const path=`${currentUser?.id}/${appointment.client_id}/${appointment.id}/${Date.now()}-${doc.name}`;
         const up=await supabaseClient.storage.from("job-documents").upload(path,doc.blob,{contentType:"application/pdf",upsert:false});
@@ -6824,8 +6937,9 @@ async function uploadPendingScans(appointment){
         const ins=await supabaseClient.from("job_documents").insert(row).select().single();
         if(ins.error)throw ins.error;
         jobDocuments.unshift(ins.data);
+        pendingScans=pendingScans.filter(x=>x!==doc);
     }
-    pendingScans=pendingScans.filter(x=>String(x.appointmentId)!==String(appointment.id));
+    return selected;
 }
 
 
@@ -6990,15 +7104,11 @@ async function saveAppointmentExpense(appointmentId){
     toast("Movimento salvato senza completare il lavoro");
 }
 
-async function startDocumentScanAndUpload(appointmentId){
-    pickDocumentFiles(async files=>{
-        await prepareScannedPDF(appointmentId,files);
-        const a=appointments.find(x=>String(x.id)===String(appointmentId));
-        if(!a || !pendingScans.some(x=>String(x.appointmentId)===String(appointmentId)))return;
-        try{await uploadPendingScans(a);toast("Documento salvato");openJobDocuments(appointmentId);}
-        catch(e){alert("Errore salvataggio documento:\n"+e.message);}
-    });
+function startDocumentScanAndUpload(appointmentId){
+    pickDocumentFiles(files=>runScannedDocument(files,appointmentId,"job"));
 }
+
+document.querySelectorAll("[data-scan]").forEach(button=>button.addEventListener("click",()=>window.startExpenseDocumentScan()));
 
 function openAppointmentFromNotification(){
     const params=new URLSearchParams(location.search); const id=params.get("appointment"); if(!id)return;
